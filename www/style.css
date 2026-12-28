@@ -130,3 +130,22 @@ font-size:19px;text-align:center;
 .stat strong{font-size:19px}
 .panel{border-radius:15px}
 }
+
+
+/* Subscriber status colors */
+.status-pill{display:inline-flex;align-items:center;justify-content:center;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:800;white-space:nowrap}
+.status-pill.paid{background:#dcf6e9;color:#087b50;border:1px solid #a9e5c8}
+.status-pill.debt{background:#ffe5e5;color:#c52e3b;border:1px solid #ffc1c5}
+.status-pill.suspended{background:#e8ebef;color:#65717e;border:1px solid #cbd2da}
+
+
+/* 3D navy and gold home dashboard */
+.home-section-title{font-size:17px;font-weight:800;color:#17334d;margin:22px 0 13px;padding-right:11px;border-right:4px solid #c58a21}
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-bottom:22px}
+.home-tile{min-width:0;min-height:142px;padding:17px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid #d9e1e9;border-radius:19px;background:linear-gradient(145deg,#fff 0%,#edf3f9 100%);box-shadow:0 5px 0 #cbd5df,0 9px 18px #10243a16;color:#17334d;cursor:pointer}
+.home-tile:active{transform:translateY(4px) scale(.98);box-shadow:0 1px 0 #cbd5df,0 3px 8px #10243a18}
+.home-icon{width:57px;height:57px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#183c5a,#10243a);border:2px solid #d5a644;box-shadow:inset 0 2px 5px #ffffff30,0 5px 9px #10243a30;font-size:29px}
+.home-tile b{font-size:14px;font-weight:800}
+.home-tile small{font-size:11px;color:#718195;text-align:center}
+@media(min-width:901px){.home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:380px){.home-grid{gap:9px}.home-tile{min-height:130px;padding:12px 6px}.home-icon{width:50px;height:50px}}
