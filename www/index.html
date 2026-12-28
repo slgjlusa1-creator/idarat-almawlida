@@ -16,11 +16,12 @@
 </div>
 <div id="app" class="app hidden">
  <aside class="sidebar"><div class="side-brand"><span>⚡</span><div><b>إدارة المولدة</b><small>لوحة التحكم</small></div></div>
- <nav id="nav"><button data-page="dashboard" class="active">▦ <span>الرئيسية</span></button><button data-page="generators">▤ <span>المولدات</span></button><button data-page="boards">▣ <span>السيطرات</span></button><button data-page="subscribers">♙ <span>المشتركون</span></button><button data-page="payments">د.ع <span>التسديدات</span></button><button data-page="staff">♧ <span>المستخدمون والصلاحيات</span></button><button data-page="reports">▥ <span>التقارير</span></button><button data-page="settings">⚙ <span>الإعدادات والمزامنة</span></button></nav>
+ <nav id="nav"><button data-page="controls" class="active">▣ <span>السيطرات</span></button><button data-page="reports">▥ <span>الإحصائيات</span></button><button data-page="expenses">د.ع <span>المصروفات</span></button><button data-page="management">⚙ <span>الإدارة والضبط</span></button></nav>
  <div class="side-bottom"><div id="userInfo"></div><button id="logoutBtn" class="logout">↪ تسجيل الخروج</button></div></aside>
  <main class="main"><header class="topbar"><button id="menuBtn" class="icon-btn">☰</button><div><b id="pageTitle">الرئيسية</b><small id="activeGeneratorLabel">كل المولدات</small></div><div class="top-actions"><span class="sync-pill" id="syncStatus">● محلي</span><button class="avatar" id="profileBtn">م</button></div></header>
  <section id="page" class="page"></section><footer>إدارة المولدة <span>•</span> إصدار تجريبي 1.0</footer></main>
 </div>
 <div id="modalRoot"></div><div id="toast" class="toast"></div>
+<script src="printer-bridge.js"></script>
 <script src="app.js"></script>
 </body></html>
