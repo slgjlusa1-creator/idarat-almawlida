@@ -550,8 +550,70 @@ nav button.active,nav button:hover{
  .stat,.panel{border-radius:17px}
 }
 
-/* MOBILE SUBSCRIBER CARDS - ONLY SUBSCRIBERS PAGE */
+/* MOBILE CARDS - ALL TABLES */
 @media(max-width:650px){
+ #page .table-wrap{
+  width:100%;
+  max-width:100%;
+  overflow:visible;
+ }
+ #page .table-wrap table{
+  display:block;
+  width:100%;
+  max-width:100%;
+  white-space:normal;
+  font-size:12px;
+ }
+ #page .table-wrap thead{display:none}
+ #page .table-wrap tbody{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:13px;
+  width:100%;
+ }
+ #page .table-wrap tbody tr{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0 9px;
+  min-width:0;
+  padding:9px;
+  border:1px solid #cbdff2;
+  border-radius:16px;
+  background:linear-gradient(145deg,#fff,#edf5ff);
+  box-shadow:0 4px 0 #c6d8eb,0 7px 14px #123b6510;
+ }
+ #page .table-wrap tbody td{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:center;
+  gap:3px;
+  min-width:0;
+  padding:8px 5px;
+  border-bottom:1px solid #e0eaf5;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:right;
+ }
+ #page .table-wrap tbody td::before{
+  content:attr(data-label);
+  color:#71849b;
+  font-size:10px;
+  font-weight:700;
+ }
+ #page .table-wrap tbody td.empty{
+  grid-column:1/-1;
+  text-align:center;
+  padding:25px 10px;
+ }
+ #page .table-wrap tbody td.empty::before{content:none}
+ #page .table-wrap .row-actions{
+  flex-wrap:wrap;
+  gap:6px;
+ }
+ #page .table-wrap .mini{
+  padding:7px 10px;
+  border-radius:9px;
+ }
  .subscribers-panel{
   padding:12px;
   min-width:0;
@@ -571,89 +633,10 @@ nav button.active,nav button:hover{
   border-radius:14px;
   font-size:14px;
  }
- .subscribers-panel .table-wrap{
-  width:100%;
-  max-width:100%;
-  overflow:visible;
- }
- .subscribers-panel table{
-  display:block;
-  width:100%;
-  max-width:100%;
-  white-space:normal;
-  font-size:12px;
- }
- .subscribers-panel thead{
-  display:none;
- }
- .subscribers-panel tbody{
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:13px;
-  width:100%;
- }
- .subscribers-panel tbody tr{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:0 9px;
-  min-width:0;
-  padding:9px;
-  border:1px solid #cbdff2;
-  border-radius:16px;
-  background:linear-gradient(145deg,#fff,#edf5ff);
-  box-shadow:0 4px 0 #c6d8eb,0 7px 14px #123b6510;
- }
- .subscribers-panel tbody td{
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  align-content:center;
-  gap:3px;
-  min-width:0;
-  padding:8px 5px;
-  border-bottom:1px solid #e0eaf5;
-  white-space:normal;
-  overflow-wrap:anywhere;
-  text-align:right;
- }
- .subscribers-panel tbody td::before{
-  color:#71849b;
-  font-size:10px;
-  font-weight:700;
- }
- .subscribers-panel tbody td:nth-child(1)::before{content:"رقم الجوزة"}
- .subscribers-panel tbody td:nth-child(2)::before{content:"اسم المشترك"}
- .subscribers-panel tbody td:nth-child(3)::before{content:"الهاتف"}
- .subscribers-panel tbody td:nth-child(4)::before{content:"المولدة"}
- .subscribers-panel tbody td:nth-child(5)::before{content:"السيطرة"}
- .subscribers-panel tbody td:nth-child(6)::before{content:"الأمبير"}
- .subscribers-panel tbody td:nth-child(7)::before{content:"سعر الأمبير"}
- .subscribers-panel tbody td:nth-child(8)::before{content:"المتبقي"}
- .subscribers-panel tbody td:nth-child(9)::before{content:"الحالة"}
- .subscribers-panel tbody td:nth-child(10)::before{content:"الإجراءات"}
- .subscribers-panel tbody td:nth-child(2),
- .subscribers-panel tbody td:nth-child(10){
-  grid-column:1/-1;
- }
  .subscribers-panel .subscriber-detail-link{
   max-width:100%;
   white-space:normal;
   overflow-wrap:anywhere;
   text-align:right;
- }
- .subscribers-panel .row-actions{
-  flex-wrap:wrap;
-  gap:6px;
- }
- .subscribers-panel .mini{
-  padding:7px 10px;
-  border-radius:9px;
- }
- .subscribers-panel td.empty{
-  grid-column:1/-1;
-  text-align:center;
-  padding:25px 10px;
- }
- .subscribers-panel td.empty::before{
-  content:none;
  }
 }
