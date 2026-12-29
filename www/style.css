@@ -217,3 +217,30 @@ font-size:19px;text-align:center;
   }
   .main{padding-bottom:110px!important}
 }
+
+/* ضبط أحجام أزرار التنقل */
+@media(max-width:900px){
+  #nav{
+    gap:4px!important;
+  }
+  #nav button{
+    min-height:49px!important;
+    padding:5px 1px!important;
+    font-size:15px!important;
+    line-height:1.1!important;
+    border-radius:12px!important;
+    box-shadow:0 3px 0 #a9c3df,0 5px 9px #31577b25!important;
+  }
+  #nav button span{
+    font-size:8px!important;
+    line-height:1.2!important;
+  }
+  #nav button.nav-home{
+    min-height:56px!important;
+    font-size:18px!important;
+    transform:translateY(-5px)!important;
+  }
+  #nav button.active{
+    box-shadow:0 3px 0 #073b83,0 5px 10px #0876d755!important;
+  }
+}
