@@ -1,0 +1,110 @@
+diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
+--- a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
++++ b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
+@@ -1,5 +1,14 @@
+ package dev.duma.capacitor.bluetoothprinter;
+ 
++import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Typeface;
++import android.text.Layout;
++import android.text.StaticLayout;
++import android.text.TextDirectionHeuristics;
++import android.text.TextPaint;
+ import android.Manifest;
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
+@@ -100,6 +109,68 @@
+         }
+     }
+ 
++
++    public void printArabic(String data) throws RuntimeException {
++        try {
++            final int width = 384;
++            final int margin = 8;
++
++            TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++            paint.setColor(Color.BLACK);
++            paint.setTextSize(24);
++            paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
++
++            StaticLayout layout = StaticLayout.Builder
++                .obtain(data, 0, data.length(), paint, width - margin * 2)
++                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
++                .setTextDirection(TextDirectionHeuristics.RTL)
++                .setIncludePad(true)
++                .setLineSpacing(3, 1.0f)
++                .build();
++
++            Bitmap bitmap = Bitmap.createBitmap(
++                width, layout.getHeight() + margin * 2,
++                Bitmap.Config.ARGB_8888
++            );
++
++            Canvas canvas = new Canvas(bitmap);
++            canvas.drawColor(Color.WHITE);
++            canvas.translate(margin, margin);
++            layout.draw(canvas);
++
++            int rowBytes = width / 8;
++            int height = bitmap.getHeight();
++            byte[] raster = new byte[rowBytes * height];
++
++            for (int y = 0; y < height; y++) {
++                for (int x = 0; x < width; x++) {
++                    int pixel = bitmap.getPixel(x, y);
++                    int gray = (Color.red(pixel) * 299
++                        + Color.green(pixel) * 587
++                        + Color.blue(pixel) * 114) / 1000;
++
++                    if (gray < 160) {
++                        raster[y * rowBytes + x / 8] |=
++                            (byte)(0x80 >> (x % 8));
++                    }
++                }
++            }
++
++            OutputStream stream = mBluetoothSocket.getOutputStream();
++            stream.write(new byte[] {
++                0x1B, 0x40, 0x1D, 0x76, 0x30, 0,
++                (byte)rowBytes, 0,
++                (byte)(height & 0xFF), (byte)((height >> 8) & 0xFF)
++            });
++            stream.write(raster);
++            stream.write(new byte[] {0x0A, 0x0A, 0x0A});
++            stream.flush();
++            bitmap.recycle();
++        } catch (Exception e) {
++            throw new RuntimeException("Could not print Arabic text", e);
++        }
++    }
++
+     public void disconnect() throws RuntimeException {
+         try {
+             mBluetoothSocket.close();
+diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
+--- a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
++++ b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
+@@ -45,7 +45,19 @@
+         }
+     }
+ 
++    
+     @PluginMethod
++    public void printArabic(PluginCall call) {
++        try {
++            String data = call.getString("data");
++            implementation.printArabic(data);
++            call.resolve();
++        } catch (RuntimeException e) {
++            call.reject(e.getMessage(), e);
++        }
++    }
++
++@PluginMethod
+     public void disconnect(PluginCall call) {
+         try {
+             implementation.disconnect();
