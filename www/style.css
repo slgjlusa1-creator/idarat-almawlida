@@ -270,3 +270,24 @@ font-size:19px;text-align:center;
 .subscription-type.type-gold{background:#fff0c2;color:#966300;border:1px solid #e8c45c}
 .subscription-type.type-direct{background:#e3efff;color:#1558a6;border:1px solid #b8d4fa}
 .status-pill.suspended{background:#e3efff;color:#1558a6;border:1px solid #b8d4fa}
+
+.subscriber-detail-link{
+ display:inline-flex;align-items:center;justify-content:flex-start;
+ border:0;cursor:pointer;font:inherit;font-weight:800;
+ padding:7px 12px;border-radius:9px;
+}
+.subscriber-detail-link:hover{filter:brightness(.96)}
+.subscriber-info-grid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;
+}
+.subscriber-info-grid>div{
+ background:#f6f9fc;border:1px solid var(--line);
+ border-radius:11px;padding:12px;min-width:0;
+}
+.subscriber-info-grid small,.subscriber-info-grid b{display:block}
+.subscriber-info-grid small{color:var(--muted);font-size:11px;margin-bottom:5px}
+.subscriber-info-grid b{font-size:13px;overflow-wrap:anywhere}
+.subscriber-stats{margin-top:16px}
+@media(max-width:650px){
+ .subscriber-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
