@@ -1,8 +1,23 @@
 (()=>{'use strict';
 const KEY='mawlida_manager_v1';const PERMS=[['view','عرض البيانات'],['add','إضافة البيانات'],['edit','تعديل البيانات'],['delete','حذف البيانات'],['payments','تسجيل التسديدات'],['prices','تعديل الأسعار'],['reports','عرض التقارير'],['staff','إدارة المستخدمين']];
 const defaults=()=>({settings:{companyName:'إدارة المولدة',currency:'د.ع'},users:[{id:'u1',name:'المدير العام',username:'admin',password:'admin123',role:'admin',permissions:PERMS.map(x=>x[0])}],generators:[{id:'g1',name:'المولدة الرئيسية',location:'',notes:''}],boards:[{id:'b1',generatorId:'g1',name:'السيطرة الأولى',code:'1'}],subscribers:[],payments:[],logs:[],monthlyCharges:[],billingStartMonth:'2027-01',walletTransfers:[],expenses:[],receiptCounter:0,receiptPrintCounter:0});
-let db=load(),user=null,page='dashboard',selectedGenerator='all',selectedSubscriberId=null,printerDevices=[],printerConnected=false,pageHistory=[];const $=id=>document.getElementById(id);function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||defaults();d.walletTransfers=d.walletTransfers||[];d.expenses=d.expenses||[];d.monthlyCharges=d.monthlyCharges||[];d.billingStartMonth=d.billingStartMonth||'2027-01';d.receiptCounter=Number(d.receiptCounter||0);d.receiptPrintCounter=Number(d.receiptPrintCounter||0);return d}catch{return defaults()}}function save(){localStorage.setItem(KEY,JSON.stringify(db));$('syncStatus').textContent='● محفوظ محلياً'}function id(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function money(n){return Number(n||0).toLocaleString('en-US')+' د.ع'}function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2400)}function log(action,detail){db.logs.unshift({id:id(),date:new Date().toISOString(),user:user?.name||'النظام',action,detail});db.logs=db.logs.slice(0,500)}function allowed(p){return user&&(user.role==='admin'||user.permissions?.includes(p))}function genName(gid){return db.generators.find(x=>x.id===gid)?.name||'—'}function boardName(bid){return db.boards.find(x=>x.id===bid)?.name||'—'}function activeSubs(){return db.subscribers.filter(s=>selectedGenerator==='all'||s.generatorId===selectedGenerator)}
-function showApp(){ensureMonthlyCharges();save(); $('login').classList.add('hidden');$('app').classList.remove('hidden');$('userInfo').innerHTML=`<b>${esc(user.name)}</b><small>${user.role==='admin'?'مدير عام':'محاسب / مستخدم'}</small>`;render()}
+let db=load(),user=null,page='dashboard',selectedGenerator='all',selectedSubscriberId=null,printerDevices=[],printerConnected=false,printerConnecting=false,printerAutoConnect=true,pageHistory=[];const $=id=>document.getElementById(id);function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||defaults();d.walletTransfers=d.walletTransfers||[];d.expenses=d.expenses||[];d.monthlyCharges=d.monthlyCharges||[];d.billingStartMonth=d.billingStartMonth||'2027-01';d.receiptCounter=Number(d.receiptCounter||0);d.receiptPrintCounter=Number(d.receiptPrintCounter||0);return d}catch{return defaults()}}function save(){localStorage.setItem(KEY,JSON.stringify(db));$('syncStatus').textContent='● محفوظ محلياً'}function id(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function money(n){return Number(n||0).toLocaleString('en-US')+' د.ع'}function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2400)}function log(action,detail){db.logs.unshift({id:id(),date:new Date().toISOString(),user:user?.name||'النظام',action,detail});db.logs=db.logs.slice(0,500)}function allowed(p){return user&&(user.role==='admin'||user.permissions?.includes(p))}function genName(gid){return db.generators.find(x=>x.id===gid)?.name||'—'}function boardName(bid){return db.boards.find(x=>x.id===bid)?.name||'—'}function activeSubs(){return db.subscribers.filter(s=>selectedGenerator==='all'||s.generatorId===selectedGenerator)}
+async function connectSavedPrinter(silent=true){
+if(!printerAutoConnect||printerConnected||printerConnecting)return;
+const address=db.settings?.printerAddress;
+const bt=window.BluetoothPrinter;
+if(!address||!bt)return;
+printerConnecting=true;
+try{
+await bt.connect({address});
+printerConnected=true;
+if(page==='printer')render();
+}catch(err){
+printerConnected=false;
+if(!silent)toast('تعذر الاتصال بالطابعة: '+(err?.message||err));
+}finally{printerConnecting=false}
+}
+function showApp(){ensureMonthlyCharges();save(); $('login').classList.add('hidden');$('app').classList.remove('hidden');$('userInfo').innerHTML=`<b>${esc(user.name)}</b><small>${user.role==='admin'?'مدير عام':'محاسب / مستخدم'}</small>`;printerAutoConnect=true;render();connectSavedPrinter(true)}
 $('loginBtn').onclick=()=>{const u=db.users.find(x=>x.username===$('loginUser').value.trim()&&x.password===$('loginPass').value);if(!u){$('loginError').textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return}user=u;$('loginError').textContent='';showApp()};$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});$('logoutBtn').onclick=()=>{user=null;$('app').classList.add('hidden');$('login').classList.remove('hidden')};$('menuBtn').onclick=()=>$('app').querySelector('.sidebar').classList.toggle('open');$('nav').onclick=e=>{const back=e.target.closest('[data-nav-back]');if(back){goBack();return}const b=e.target.closest('[data-page]');if(!b)return;if(b.dataset.page!==page){pageHistory.push(page);page=b.dataset.page;}$('app').querySelector('.sidebar').classList.remove('open');render()};$('profileBtn').onclick=()=>navigateTo('staff');
 function title(t,sub,btn=''){return `<div class="page-head"><div><h2>${t}</h2><p>${sub||''}</p></div><div class="actions">${btn}</div></div>`}function btn(text,fn,cls='primary'){return `<button class="${cls}" data-action="${fn}">${text}</button>`}function stat(label,value,icon,small=''){return `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${icon}</span></div><strong>${value}</strong><small>${small}</small></div>`}function table(headers,rows,empty='لا توجد بيانات حتى الآن'){
 const labels=headers.map(h=>String(h).replace(/<[^>]*>/g,'').trim());
@@ -392,11 +407,12 @@ const d=printerDevices.find(x=>x.address===address);
 db.settings.printerAddress=address;
 db.settings.printerName=d?.name||'PT_210';
 printerConnected=true;
+printerAutoConnect=true;
 save();render();toast('تم الاتصال بالطابعة');
 }
 if(action==='printer-disconnect'){
 await bt.disconnect();
-printerConnected=false;render();toast('تم قطع اتصال الطابعة');
+printerConnected=false;printerAutoConnect=false;render();toast('تم قطع اتصال الطابعة');
 }
 if(action==='printer-test'){
 if(!db.settings.printerAddress){toast('اختر الطابعة واتصل بها أولاً');return}
@@ -410,5 +426,6 @@ $('page').addEventListener('click',e=>{let back=e.target.closest('[data-action="
 $('page').addEventListener('input',e=>{if(e.target.id==='subSearch'){let pos=e.target.selectionStart;render();let el=$('subSearch');el.focus();el.setSelectionRange(pos,pos)}});$('page').addEventListener('change',e=>{if(e.target.id==='subGen'||e.target.id==='dashGen'){selectedGenerator=e.target.value;render()}if(e.target.id==='restoreFile'){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.generators||!d.subscribers||!d.users)throw Error();if(confirm('سيتم استبدال البيانات الحالية. هل تريد المتابعة؟')){db=d;save();render();toast('تمت استعادة النسخة')}}catch{toast('ملف النسخة غير صالح')}};r.readAsText(f)}});
 function backup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-generator-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('تم تجهيز النسخة الاحتياطية')}
 function csv(){let rows=[['رقم الجوزة','الاسم','الهاتف','المولدة','السيطرة','الأمبير','سعر الأمبير','الرصيد'],...db.subscribers.map(s=>[s.code,s.name,s.phone,genName(s.generatorId),boardName(s.boardId),s.amps,rateForMonth(db.generators.find(g=>g.id===s.generatorId),['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal',monthKey()),balance(s)])];let text='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='subscribers.csv';a.click();URL.revokeObjectURL(a.href)}
+setInterval(()=>{if(user&&document.visibilityState==='visible'&&printerAutoConnect&&!printerConnected)connectSavedPrinter(true)},15000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
