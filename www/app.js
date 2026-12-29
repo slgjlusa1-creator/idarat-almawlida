@@ -380,7 +380,7 @@ async function receipt(p,s){
  ];
  try{
   if(!printerConnected){await bt.connect({address});printerConnected=true}
-  await bt.print({data:lines.join('\\n')+'\\n\\n\\n'});
+  await bt.print({data:lines.join('\n')+'\n\n\n'});
   db.receiptPrintCounter=Number(db.receiptPrintCounter||0)+1;
   save();
   toast('تم إرسال وصل التسديد إلى الطابعة');
@@ -417,7 +417,7 @@ printerConnected=false;printerAutoConnect=false;render();toast('تم قطع ات
 if(action==='printer-test'){
 if(!db.settings.printerAddress){toast('اختر الطابعة واتصل بها أولاً');return}
 if(!printerConnected){await bt.connect({address:db.settings.printerAddress});printerConnected=true}
-await bt.print({data:'PT_210 TEST PRINT\\nGenerator Management\\n\\n\\n'});
+await bt.print({data:'PT_210 TEST PRINT\nGenerator Management\n\n\n'});
 save();render();toast('تم إرسال ورقة الاختبار للطابعة');
 }
 }catch(err){printerConnected=false;toast('تعذر تنفيذ أمر الطابعة: '+(err?.message||err))}
