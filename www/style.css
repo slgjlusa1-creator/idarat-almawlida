@@ -640,3 +640,70 @@ nav button.active,nav button:hover{
   text-align:right;
  }
 }
+
+
+/* SUBSCRIPTION PRICING CARDS */
+#page .pricing-cards{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px;
+ margin:0 0 16px;
+ min-width:0;
+}
+#page .pricing-card{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ min-width:0;
+ min-height:150px;
+ padding:14px 7px;
+ border:1px solid #8fc5f5;
+ border-radius:18px;
+ background:linear-gradient(145deg,#ffffff 0%,#e6f3ff 48%,#c9e4ff 100%);
+ box-shadow:0 5px 0 #91bce3,0 9px 18px #123b6520,inset 0 2px 5px #ffffff;
+ color:#123b65;
+ text-align:center;
+ font-family:inherit;
+ cursor:pointer;
+}
+#page .pricing-card:active{
+ transform:translateY(3px);
+ box-shadow:0 2px 0 #91bce3,0 4px 9px #123b6520;
+}
+#page .pricing-icon{
+ display:grid;
+ place-items:center;
+ width:36px;
+ height:36px;
+ border-radius:12px;
+ background:linear-gradient(145deg,#168cff,#0752b5);
+ box-shadow:0 3px 0 #063e88,inset 0 1px 3px #ffffff80;
+ color:#fff;
+ font-size:20px;
+ font-weight:900;
+}
+#page .pricing-card strong{
+ font-size:12px;
+ font-weight:800;
+ overflow-wrap:anywhere;
+}
+#page .pricing-price{
+ color:#0759b5;
+ font-size:17px;
+ font-weight:900;
+ direction:rtl;
+ overflow-wrap:anywhere;
+}
+#page .pricing-card small{
+ color:#617d9b;
+ font-size:10px;
+ font-weight:700;
+}
+@media(max-width:380px){
+ #page .pricing-cards{gap:7px}
+ #page .pricing-card{padding:11px 4px;min-height:140px}
+ #page .pricing-card strong{font-size:11px}
+ #page .pricing-price{font-size:14px}
+}

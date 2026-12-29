@@ -143,7 +143,76 @@ function subscriberDetailsPage(){
 }
 
 function subscribersPage(){let list=activeSubs(),q=$('subSearch')?.value?.toLowerCase()||'';list=list.filter(s=>(s.name+' '+(s.phone||'')+' '+(s.code||'')).toLowerCase().includes(q));let rows=list.map(s=>`<tr><td>${esc(s.code||'—')}</td><td><button class="subscriber-name ${s.status==='suspended'?'name-suspended':balance(s)<=0?'name-paid':'name-debt'} subscriber-detail-link" data-action="subscriber-details" data-id="${s.id}"><b>${esc(s.name)}</b></button><span class="subscription-type type-${['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal'}">${s.subscriptionType==='gold'?'ذهبي':s.subscriptionType==='direct'?'مباشر':'عادي'}</span></td><td>${esc(s.phone||'—')}</td><td>${genName(s.generatorId)}</td><td>${boardName(s.boardId)}</td><td>${s.amps} A</td><td>${money(rateForMonth(db.generators.find(g=>g.id===s.generatorId),['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal',monthKey()))}</td><td>${money(balance(s))}</td><td>${s.status==='suspended'?'<span class="status-pill suspended">معلّق</span>':balance(s)<=0?'<span class="status-pill paid">مسدد</span>':'<span class="status-pill debt">مستحق</span>'}</td><td><div class="row-actions">${allowed('payments')?`<button class="mini" data-action="pay" data-id="${s.id}">تسديد</button>`:''}${actionBtns('subscriber',s)}</div></td></tr>`).join('');return `${title('المشتركون','إدارة أسماء المشتركين وأرقام الجوزات والأمبيرات',allowed('add')?btn('+ إضافة مشترك','add-subscriber'): '')}<div class="panel subscribers-panel"><div class="filters"><input id="subSearch" placeholder="بحث بالاسم أو الهاتف أو رقم الجوزة" value="${esc(q)}"><select id="subGen"><option value="all">كل المولدات</option>${db.generators.map(g=>`<option value="${g.id}" ${selectedGenerator===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select></div>${table(['رقم الجوزة','اسم المشترك','الهاتف','المولدة','السيطرة','الأمبير','سعر الأمبير','المتبقي','الحالة','الإجراءات'],rows)}</div>`}
-function paymentsPage(){let rows=db.payments.slice().reverse().map(p=>{let s=db.subscribers.find(x=>x.id===p.subscriberId);return `<tr><td>${new Date(p.date).toLocaleDateString('en-GB')}</td><td>${esc(p.receiptNo||'—')}</td><td>${esc(s?.name||'مشترك محذوف')}</td><td>${money(p.amount)}</td><td>${esc(p.method||'نقداً')}</td><td>${esc(p.note||'—')}</td><td>${esc(p.by||'')}</td><td>${p.cancelledAt?`<span class="status-pill suspended">ملغى</span><small> ${new Date(p.cancelledAt).toLocaleDateString('en-GB')} — ${esc(p.cancelledBy||'')}</small>`:allowed('payments')?`<button class="mini" data-action="cancel-payment" data-id="${p.id}">إلغاء الوصل</button>`:'<span class="status-pill paid">ساري</span>'}</td></tr>`}).join('');return `${title('التسديدات','سجل الدفعات والوصولات الملغاة') }<div class="panel">${table(['التاريخ','رقم الوصل','المشترك','المبلغ','طريقة الدفع','ملاحظات','المحاسب','حالة الوصل / الإجراء'],rows)}</div>`}
+
+function openSubscriptionRate(type){
+ if(user?.role!=='admin'){toast('إدارة التسعيرات للمدير فقط');return}
+ const names={normal:'الاشتراك العادي',gold:'الاشتراك الذهبي',direct:'الخط المباشر'};
+ const gen=db.generators[0];
+ if(!gen){toast('أضف المولدة أولاً');return}
+ const firstMonth=db.billingStartMonth||'2027-01';
+ const next=nextMonthKey();
+ const effectiveMonth=monthNumber(next)<monthNumber(firstMonth)?firstMonth:next;
+ const current=rateForMonth(gen,type,effectiveMonth);
+ const body=field('سعر الأمبير الواحد (دينار)','rate',current||'','number','min="0" step="1" required')+
+  '<p class="notice">تطبيق السعر الجديد ابتداءً من '+effectiveMonth+'</p>'+
+  (current>0?'<button type="button" class="soft-btn" id="deleteSubscriptionRateBtn">حذف التسعيرة</button>':'');
+ modal(names[type],body,current>0?'تعديل السعر':'حفظ السعر');
+ if(current>0){
+  $('deleteSubscriptionRateBtn').onclick=()=>deleteSubscriptionRate(type);
+ }
+ $('editForm').onsubmit=e=>{
+  e.preventDefault();
+  const rate=Number(formData(e).rate);
+  if(!Number.isFinite(rate)||rate<=0){toast('أدخل سعراً صحيحاً أكبر من صفر');return}
+  const history=[...(gen.monthlyRateHistory||[])];
+  const existing=history.find(x=>x.effectiveMonth===effectiveMonth);
+  const previous=existing?.rates||history.filter(x=>x.effectiveMonth<effectiveMonth).sort((a,b)=>a.effectiveMonth.localeCompare(b.effectiveMonth)).slice(-1)[0]?.rates||gen.monthlyRates||{};
+  const rates={normal:Number(previous.normal||0),gold:Number(previous.gold||0),direct:Number(previous.direct||0)};
+  rates[type]=rate;
+  const entry={effectiveMonth,rates};
+  const index=history.findIndex(x=>x.effectiveMonth===effectiveMonth);
+  if(index>=0)history[index]=entry;else history.push(entry);
+  gen.monthlyRates={...rates};
+  gen.monthlyRateHistory=history;
+  log('تسعيرة',names[type]+' — '+money(rate)+' للأمبير، يبدأ '+effectiveMonth);
+  save();closeModal();render();toast('تم حفظ السعر ابتداءً من '+effectiveMonth);
+ };
+}
+function deleteSubscriptionRate(type){
+ if(user?.role!=='admin')return;
+ const gen=db.generators[0];
+ if(!gen)return;
+ const names={normal:'الاشتراك العادي',gold:'الاشتراك الذهبي',direct:'الخط المباشر'};
+ if(!confirm('هل تريد إلغاء '+names[type]+' ابتداءً من الشهر القادم؟ لن تتأثر الاستحقاقات السابقة.'))return;
+ const firstMonth=db.billingStartMonth||'2027-01';
+ const next=nextMonthKey();
+ const effectiveMonth=monthNumber(next)<monthNumber(firstMonth)?firstMonth:next;
+ const history=[...(gen.monthlyRateHistory||[])];
+ const existing=history.find(x=>x.effectiveMonth===effectiveMonth);
+ const previous=existing?.rates||history.filter(x=>x.effectiveMonth<effectiveMonth).sort((a,b)=>a.effectiveMonth.localeCompare(b.effectiveMonth)).slice(-1)[0]?.rates||gen.monthlyRates||{};
+ const rates={normal:Number(previous.normal||0),gold:Number(previous.gold||0),direct:Number(previous.direct||0)};
+ rates[type]=0;
+ const entry={effectiveMonth,rates};
+ const index=history.findIndex(x=>x.effectiveMonth===effectiveMonth);
+ if(index>=0)history[index]=entry;else history.push(entry);
+ gen.monthlyRates={...rates};
+ gen.monthlyRateHistory=history;
+ log('إلغاء تسعيرة',names[type]+' — يبدأ '+effectiveMonth);
+ save();closeModal();render();toast('تم إلغاء التسعيرة للمستقبل');
+}
+
+function paymentsPage(){
+const gen=db.generators[0];
+const firstMonth=db.billingStartMonth||'2027-01';
+const next=nextMonthKey();
+const effectiveMonth=monthNumber(next)<monthNumber(firstMonth)?firstMonth:next;
+const types=[['normal','الاشتراك العادي','♙'],['gold','الاشتراك الذهبي','★'],['direct','الخط المباشر','ϟ']];
+const pricingCards='<div class="pricing-cards">'+types.map(([type,name,icon])=>{
+ const rate=gen?rateForMonth(gen,type,effectiveMonth):0;
+ const content='<span class="pricing-icon">'+icon+'</span><strong>'+name+'</strong><b class="pricing-price">'+money(rate)+'</b><small>سعر الأمبير الواحد</small><small>يبدأ من '+effectiveMonth+'</small>';
+ return user?.role==='admin'?'<button type="button" class="pricing-card" data-action="subscription-rate" data-rate-type="'+type+'">'+content+'</button>':'<div class="pricing-card">'+content+'</div>';
+}).join('')+'</div>';
+let rows=db.payments.slice().reverse().map(p=>{let s=db.subscribers.find(x=>x.id===p.subscriberId);return `<tr><td>${new Date(p.date).toLocaleDateString('en-GB')}</td><td>${esc(p.receiptNo||'—')}</td><td>${esc(s?.name||'مشترك محذوف')}</td><td>${money(p.amount)}</td><td>${esc(p.method||'نقداً')}</td><td>${esc(p.note||'—')}</td><td>${esc(p.by||'')}</td><td>${p.cancelledAt?`<span class="status-pill suspended">ملغى</span><small> ${new Date(p.cancelledAt).toLocaleDateString('en-GB')} — ${esc(p.cancelledBy||'')}</small>`:allowed('payments')?`<button class="mini" data-action="cancel-payment" data-id="${p.id}">إلغاء الوصل</button>`:'<span class="status-pill paid">ساري</span>'}</td></tr>`}).join('');return `${title('التسديدات','سجل الدفعات والوصولات الملغاة') }${pricingCards}<div class="panel">${table(['التاريخ','رقم الوصل','المشترك','المبلغ','طريقة الدفع','ملاحظات','المحاسب','حالة الوصل / الإجراء'],rows)}</div>`}
 function staffPage(){if(user.role!=='admin'&&!allowed('staff'))return '<div class="panel">ليس لديك صلاحية إدارة المستخدمين.</div>';let rows=db.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role==='admin'?'<span class="tag">مدير عام</span>':'<span class="tag warn">محاسب</span>'}</td><td>${u.role==='admin'?'كامل الصلاحيات':(u.permissions||[]).length+' صلاحية'}</td><td>${u.id==='u1'?`<div class="row-actions"><button class="mini" data-action="edit-user" data-id="${u.id}">تعديل</button></div>`:actionBtns('user',u)}</td></tr>`).join('');return `${title('المستخدمون والصلاحيات','أنشئ حساباً لكل محاسب وحدد ما يمكنه عرضه أو تعديله',user.role==='admin'?btn('+ إضافة مستخدم','add-user'):'')}<div class="panel">${table(['الاسم','اسم الدخول','الدور','الصلاحيات','الإجراءات'],rows)}</div><div class="notice">تنبيه أمني: هذه النسخة التجريبية تحفظ حسابات الدخول محلياً على الجهاز. قبل استخدامها الفعلي على عدة هواتف يجب تفعيل تسجيل دخول آمن وصلاحيات على الخادم السحابي.</div>`}
 function reportsPage(){const total=db.subscribers.length,amps=db.subscribers.reduce((a,s)=>a+Number(s.amps||0),0),paid=db.payments.filter(p=>!p.cancelledAt).reduce((a,p)=>a+Number(p.amount||0),0),debt=db.subscribers.reduce((a,s)=>a+balance(s),0);return `${title('التقارير','ملخص عام قابل للطباعة والتصدير',btn('طباعة التقرير','print-report','secondary')+btn('تصدير CSV','export-csv','soft-btn'))}<div class="stats">${stat('المشتركون',total,'♙')}${stat('الأمبيرات',amps+' A','ϟ')}${stat('المقبوضات',money(paid),'د.ع')}${stat('المستحقات',money(debt),'◷')}</div><div class="panel"><h3>ملخص المولدات</h3>${table(['المولدة','السيطرات','المشتركون','الأمبيرات'],db.generators.map(g=>`<tr><td>${esc(g.name)}</td><td>${db.boards.filter(b=>b.generatorId===g.id).length}</td><td>${db.subscribers.filter(s=>s.generatorId===g.id).length}</td><td>${db.subscribers.filter(s=>s.generatorId===g.id).reduce((a,s)=>a+Number(s.amps||0),0)} A</td></tr>`).join(''))}</div>`}
 function transferWallet(uid){
@@ -339,7 +408,7 @@ save();render();toast('تم إرسال ورقة الاختبار للطابعة'
 }
 }catch(err){printerConnected=false;toast('تعذر تنفيذ أمر الطابعة: '+(err?.message||err))}
 }
-$('page').addEventListener('click',e=>{let back=e.target.closest('[data-action="page-back"]');if(back){goBack();return}let jump=e.target.closest('[data-page-jump]');if(jump){navigateTo(jump.dataset.pageJump);return}let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id0=b.dataset.id;if(a==='subscriber-details'){selectedSubscriberId=id0;navigateTo('subscriber-details');return}if(a.startsWith('printer-')){printerAction(a,b.dataset.address);return}if(a==='add-generator'||a==='add-board'||a==='add-subscriber'||a==='add-user'){if(!allowed('add')&&a!=='add-user'){toast('لا تملك صلاحية الإضافة');return}if(a==='add-user'&&user.role!=='admin'){toast('هذه الصلاحية للمدير فقط');return}let t=a.replace('add-','');if((t==='board'||t==='subscriber')&&!db.generators.length){toast('أضف مولدة أولاً');return}if(t==='subscriber'&&!db.boards.length){toast('أضف سيطرة أولاً');return}openEntity(t);return}if(a.startsWith('edit-')){if(!allowed('edit'))return;let t=a.slice(5),col={generator:'generators',board:'boards',subscriber:'subscribers',user:'users'}[t];if(t==='user'&&user.role!=='admin')return;openEntity(t,db[col].find(x=>x.id===id0));return}if(a.startsWith('delete-')){if(!allowed('delete'))return;let t=a.slice(7);if(t==='user'&&user.role!=='admin')return;del(t,id0);return}if(a==='pay'){if(!allowed('payments'))return;pay(id0)}if(a==='cancel-payment'){cancelPayment(id0);return}if(a==='wallet-transfer'){transferWallet(id0);return}if(a==='add-expense'){addExpense();return}if(a==='backup')backup();if(a==='export-csv')csv();if(a==='print-report')window.print();if(a==='save-settings'){db.settings.companyName=$('companyName').value.trim()||'إدارة المولدة';log('إعدادات','تعديل اسم النشاط');save();toast('تم حفظ الاسم')}});
+$('page').addEventListener('click',e=>{let back=e.target.closest('[data-action="page-back"]');if(back){goBack();return}let jump=e.target.closest('[data-page-jump]');if(jump){navigateTo(jump.dataset.pageJump);return}let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id0=b.dataset.id;if(a==='subscription-rate'){openSubscriptionRate(b.dataset.rateType);return}if(a==='subscriber-details'){selectedSubscriberId=id0;navigateTo('subscriber-details');return}if(a.startsWith('printer-')){printerAction(a,b.dataset.address);return}if(a==='add-generator'||a==='add-board'||a==='add-subscriber'||a==='add-user'){if(!allowed('add')&&a!=='add-user'){toast('لا تملك صلاحية الإضافة');return}if(a==='add-user'&&user.role!=='admin'){toast('هذه الصلاحية للمدير فقط');return}let t=a.replace('add-','');if((t==='board'||t==='subscriber')&&!db.generators.length){toast('أضف مولدة أولاً');return}if(t==='subscriber'&&!db.boards.length){toast('أضف سيطرة أولاً');return}openEntity(t);return}if(a.startsWith('edit-')){if(!allowed('edit'))return;let t=a.slice(5),col={generator:'generators',board:'boards',subscriber:'subscribers',user:'users'}[t];if(t==='user'&&user.role!=='admin')return;openEntity(t,db[col].find(x=>x.id===id0));return}if(a.startsWith('delete-')){if(!allowed('delete'))return;let t=a.slice(7);if(t==='user'&&user.role!=='admin')return;del(t,id0);return}if(a==='pay'){if(!allowed('payments'))return;pay(id0)}if(a==='cancel-payment'){cancelPayment(id0);return}if(a==='wallet-transfer'){transferWallet(id0);return}if(a==='add-expense'){addExpense();return}if(a==='backup')backup();if(a==='export-csv')csv();if(a==='print-report')window.print();if(a==='save-settings'){db.settings.companyName=$('companyName').value.trim()||'إدارة المولدة';log('إعدادات','تعديل اسم النشاط');save();toast('تم حفظ الاسم')}});
 $('page').addEventListener('input',e=>{if(e.target.id==='subSearch'){let pos=e.target.selectionStart;render();let el=$('subSearch');el.focus();el.setSelectionRange(pos,pos)}});$('page').addEventListener('change',e=>{if(e.target.id==='subGen'||e.target.id==='dashGen'){selectedGenerator=e.target.value;render()}if(e.target.id==='restoreFile'){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.generators||!d.subscribers||!d.users)throw Error();if(confirm('سيتم استبدال البيانات الحالية. هل تريد المتابعة؟')){db=d;save();render();toast('تمت استعادة النسخة')}}catch{toast('ملف النسخة غير صالح')}};r.readAsText(f)}});
 function backup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-generator-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('تم تجهيز النسخة الاحتياطية')}
 function csv(){let rows=[['رقم الجوزة','الاسم','الهاتف','المولدة','السيطرة','الأمبير','سعر الأمبير','الرصيد'],...db.subscribers.map(s=>[s.code,s.name,s.phone,genName(s.generatorId),boardName(s.boardId),s.amps,rateForMonth(db.generators.find(g=>g.id===s.generatorId),['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal',monthKey()),balance(s)])];let text='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='subscribers.csv';a.click();URL.revokeObjectURL(a.href)}
