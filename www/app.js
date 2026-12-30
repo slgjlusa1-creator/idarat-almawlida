@@ -17,7 +17,7 @@ printerConnected=false;
 if(!silent)toast('تعذر الاتصال بالطابعة: '+(err?.message||err));
 }finally{printerConnecting=false}
 }
-function showApp(){ensureMonthlyCharges();save(); $('login').classList.add('hidden');$('app').classList.remove('hidden');$('userInfo').innerHTML=`<b>${esc(user.name)}</b><small>${user.role==='admin'?'مدير عام':'محاسب / مستخدم'}</small>`;printerAutoConnect=true;render();connectSavedPrinter(true)}
+function showApp(){page='dashboard';pageHistory=[];ensureMonthlyCharges();save(); $('login').classList.add('hidden');$('app').classList.remove('hidden');$('userInfo').innerHTML=`<b>${esc(user.name)}</b><small>${user.role==='admin'?'مدير عام':'محاسب / مستخدم'}</small>`;printerAutoConnect=true;render();connectSavedPrinter(true)}
 $('loginBtn').onclick=()=>{const u=db.users.find(x=>x.username===$('loginUser').value.trim()&&x.password===$('loginPass').value);if(!u){$('loginError').textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return}user=u;$('loginError').textContent='';showApp()};$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});$('logoutBtn').onclick=()=>{user=null;$('app').classList.add('hidden');$('login').classList.remove('hidden')};$('menuBtn').onclick=()=>$('app').querySelector('.sidebar').classList.toggle('open');$('nav').onclick=e=>{const back=e.target.closest('[data-nav-back]');if(back){goBack();return}const b=e.target.closest('[data-page]');if(!b)return;if(b.dataset.page!==page){pageHistory.push(page);page=b.dataset.page;}$('app').querySelector('.sidebar').classList.remove('open');render()};$('profileBtn').onclick=()=>navigateTo('staff');
 function title(t,sub,btn=''){return `<div class="page-head"><div><h2>${t}</h2><p>${sub||''}</p></div><div class="actions">${btn}</div></div>`}function btn(text,fn,cls='primary'){return `<button class="${cls}" data-action="${fn}">${text}</button>`}function stat(label,value,icon,small=''){return `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${icon}</span></div><strong>${value}</strong><small>${small}</small></div>`}function table(headers,rows,empty='لا توجد بيانات حتى الآن'){
 const labels=headers.map(h=>String(h).replace(/<[^>]*>/g,'').trim());
@@ -34,7 +34,14 @@ const head=headers.map(h=>'<th>'+h+'</th>').join('');
 const body=labeledRows||'<tr><td colspan="'+headers.length+'" class="empty"><b>'+empty+'</b>ابدأ بإضافة البيانات</td></tr>';
 return '<div class="table-wrap"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
 }function actionBtns(type,x){return `<div class="row-actions">${allowed('edit')?`<button class="mini" data-action="edit-${type}" data-id="${x.id}">تعديل</button>`:''}${allowed('delete')&&(type!=='subscriber'||user?.role==='admin')?`<button class="mini" data-action="delete-${type}" data-id="${x.id}">حذف</button>`:''}</div>`}
-function navigateTo(next){if(!next||next===page)return;pageHistory.push(page);page=next;render()}function goBack(){page='dashboard';pageHistory=[];render()}function render(){const names={controls:'السيطرات',management:'الإدارة والضبط',dashboard:'الرئيسية',generators:'إدارة المولدات',boards:'إدارة السيطرات',subscribers:'المشتركون',payments:'التسديدات',staff:'المستخدمون والصلاحيات',reports:'الإحصائيات',expenses:'المصروفات',settings:'الإعدادات والمزامنة',wallet:'المحفظة',printer:'الطابعة الحرارية PT_210','subscriber-details':'تفاصيل المشترك'};$('pageTitle').textContent=names[page];$('activeGeneratorLabel').textContent=selectedGenerator==='all'?'كل المولدات':genName(selectedGenerator);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page!=='staff'&&!allowed('view')){$('page').innerHTML='<div class="panel">ليس لديك صلاحية عرض هذه الصفحة.</div>';return}const map={controls:controlsPage,management:managementPage,dashboard:dashboardPage,generators:generatorsPage,boards:boardsPage,subscribers:subscribersPage,payments:paymentsPage,staff:staffPage,reports:reportsPage,settings:settingsPage,wallet:walletPage,expenses:expensesPage,printer:printerPage,'subscriber-details':subscriberDetailsPage};$('page').innerHTML=map[page]();}
+function navigateTo(next){if(!next||next===page)return;pageHistory.push(page);page=next;render()}function goBack(){
+  if(page==='dashboard')return;
+  page=pageHistory.pop()||'dashboard';
+  render();
+}function render(){
+const backBtn=document.querySelector('#nav [data-nav-back]');
+if(backBtn)backBtn.classList.toggle('hidden',page==='dashboard');
+const names={controls:'السيطرات',management:'الإدارة والضبط',dashboard:'الرئيسية',generators:'إدارة المولدات',boards:'إدارة السيطرات',subscribers:'المشتركون',payments:'التسديدات',staff:'المستخدمون والصلاحيات',reports:'الإحصائيات',expenses:'المصروفات',settings:'الإعدادات والمزامنة',wallet:'المحفظة',printer:'الطابعة الحرارية PT_210','subscriber-details':'تفاصيل المشترك'};$('pageTitle').textContent=names[page];$('activeGeneratorLabel').textContent=selectedGenerator==='all'?'كل المولدات':genName(selectedGenerator);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page!=='staff'&&!allowed('view')){$('page').innerHTML='<div class="panel">ليس لديك صلاحية عرض هذه الصفحة.</div>';return}const map={controls:controlsPage,management:managementPage,dashboard:dashboardPage,generators:generatorsPage,boards:boardsPage,subscribers:subscribersPage,payments:paymentsPage,staff:staffPage,reports:reportsPage,settings:settingsPage,wallet:walletPage,expenses:expensesPage,printer:printerPage,'subscriber-details':subscriberDetailsPage};$('page').innerHTML=map[page]();}
 function controlsPage(){
 return title('السيطرات','إدارة السيطرات والمشتركين والتسديدات')+
 '<div class="quick-grid">'+
@@ -451,4 +458,101 @@ function backup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'applica
 function csv(){let rows=[['رقم الجوزة','الاسم','الهاتف','المولدة','السيطرة','الأمبير','سعر الأمبير','الرصيد'],...db.subscribers.map(s=>[s.code,s.name,s.phone,genName(s.generatorId),boardName(s.boardId),s.amps,rateForMonth(db.generators.find(g=>g.id===s.generatorId),['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal',monthKey()),balance(s)])];let text='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='subscribers.csv';a.click();URL.revokeObjectURL(a.href)}
 setInterval(()=>{if(user&&document.visibilityState==='visible'&&printerAutoConnect&&!printerConnected)connectSavedPrinter(true)},15000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+
+// More menu toggle handler
+$('moreBtn').addEventListener('click', () => {
+  const menu = $('moreMenu');
+  const opened = !menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', opened);
+  $('moreBtn').setAttribute('aria-expanded', String(!opened));
+});
+
+
+// More menu logout handler
+$('moreMenu').addEventListener('click', e => {
+  const button = e.target.closest('[data-more="logout"]');
+  if (!button) return;
+
+  if (!confirm('هل تريد تسجيل الخروج من التطبيق؟')) return;
+
+  $('moreMenu').classList.add('hidden');
+  $('moreBtn').setAttribute('aria-expanded', 'false');
+  $('logoutBtn').click();
+});
+
+
+// More menu about handler
+$('moreMenu').addEventListener('click', e => {
+  if (!e.target.closest('[data-more="about"]')) return;
+
+  $('moreMenu').classList.add('hidden');
+  $('moreBtn').setAttribute('aria-expanded', 'false');
+
+  alert(
+    'إدارة المولدة\n' +
+    'الإصدار: 1.0.0\n\n' +
+    'تطبيق لإدارة المولدات والمشتركين والتسديدات والمصروفات والحسابات.\n\n' +
+    'يدعم الطباعة الحرارية عبر Bluetooth.'
+  );
+});
+
+
+// More menu rights handler
+$('moreMenu').addEventListener('click', e => {
+  if (!e.target.closest('[data-more="rights"]')) return;
+
+  $('moreMenu').classList.add('hidden');
+  $('moreBtn').setAttribute('aria-expanded', 'false');
+
+  $('modalRoot').innerHTML = `
+    <div class="modal-backdrop" id="rightsBackdrop">
+      <div class="modal" dir="rtl">
+        <h3>© حقوق التطبيق</h3>
+        <p><b>الجهة:</b> مولدة أنوار الزهراء</p>
+        <p><b>صاحب الحقوق:</b> ناصر الكهربائي</p>
+        <p><b>رقم التواصل:</b> 07703596230</p>
+        <p><b>البريد الإلكتروني:</b> slgjlusa3@gmail.com</p>
+        <p><b>جميع الحقوق محفوظة.</b></p>
+        <p>يُمنع استخدام التطبيق أو نسخه أو إعادة توزيعه أو تعديله دون موافقة مسبقة من صاحب الحقوق.</p>
+        <button type="button" class="primary wide" id="closeRights">إغلاق</button>
+      </div>
+    </div>`;
+
+  $('closeRights').onclick = closeModal;
+  $('rightsBackdrop').onclick = e => {
+    if (e.target.id === 'rightsBackdrop') closeModal();
+  };
+});
+
+
+// More menu terms handler
+$('moreMenu').addEventListener('click', e => {
+  if (!e.target.closest('[data-more="terms"]')) return;
+
+  $('moreMenu').classList.add('hidden');
+  $('moreBtn').setAttribute('aria-expanded', 'false');
+
+  $('modalRoot').innerHTML = `
+    <div class="modal-backdrop" id="termsBackdrop">
+      <div class="modal" dir="rtl">
+        <h3>📜 اتفاقية الاستخدام</h3>
+        <div style="max-height:60vh;overflow-y:auto;line-height:2">
+          <p><b>1. الغرض من التطبيق:</b> إدارة المولدات والمشتركين والحسابات والتسديدات والمصروفات.</p>
+          <p><b>2. مسؤولية المستخدم:</b> التأكد من صحة البيانات المالية والمعلومات المدخلة.</p>
+          <p><b>3. حفظ البيانات:</b> يستخدم التطبيق التخزين المحلي لحفظ المعلومات.</p>
+          <p><b>4. النسخ الاحتياطي:</b> يُنصح بإنشاء نسخ احتياطية دورية للحفاظ على البيانات.</p>
+          <p><b>5. الطباعة:</b> يجب التأكد من صحة الوصولات قبل تسليمها للمشتركين.</p>
+          <p><b>6. الخصوصية:</b> يُمنع مشاركة بيانات المشتركين دون موافقة أو مسوّغ قانوني.</p>
+          <p><b>7. الاستخدام الحصري:</b> هذا التطبيق مخصص حصرياً لإدارة مولدة أنوار الزهراء.</p>
+          <p><b>8. حقوق الاستخدام:</b> يُمنع استخدام التطبيق أو نسخه أو إعادة توزيعه أو تعديله دون موافقة مسبقة من صاحب الحقوق.</p>
+        </div>
+        <button type="button" class="primary wide" id="closeTerms">إغلاق</button>
+      </div>
+    </div>`;
+
+  $('closeTerms').onclick = closeModal;
+  $('termsBackdrop').onclick = e => {
+    if (e.target.id === 'termsBackdrop') closeModal();
+  };
+});
 })();

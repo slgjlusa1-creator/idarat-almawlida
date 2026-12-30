@@ -775,3 +775,41 @@ nav button.active,nav button:hover{
     font-size: 13px;
   }
 }
+
+/* More menu navigation design */
+.more-menu {
+  position: fixed;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  left: 12px;
+  width: min(290px, calc(100vw - 24px));
+  z-index: 1100;
+  padding: 6px;
+  border-radius: 22px;
+  background: linear-gradient(145deg,#ffffff,#dcecff);
+  border: 2px solid #ffffff;
+  box-shadow: 0 12px 30px #092b5050;
+  overflow: hidden;
+}
+.more-menu-title {
+  background: linear-gradient(145deg,#35aaff,#0754bd);
+  color: white;
+  text-align: center;
+  font-weight: 800;
+  padding: 10px;
+  border-radius: 16px 16px 8px 8px;
+}
+.more-menu button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 4px;
+  text-align: right;
+  background: #ffffffcc;
+  color: #17334d;
+  border-radius: 12px;
+  font-weight: 800;
+}
+.more-menu .more-logout {
+  background: #ffe8e8;
+  color: #c62828;
+}
