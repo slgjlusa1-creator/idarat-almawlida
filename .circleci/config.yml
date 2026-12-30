@@ -1,0 +1,54 @@
+version: 2.1
+
+jobs:
+  build-apk:
+    docker:
+      - image: cimg/android:2026.12
+    resource_class: medium
+    steps:
+      - checkout
+
+      - run:
+          name: Setup Java 17
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y openjdk-17-jdk
+            echo 'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64' >> "$BASH_ENV"
+            echo 'export PATH=$JAVA_HOME/bin:$PATH' >> "$BASH_ENV"
+
+      - run:
+          name: Install Node.js 20
+          command: |
+            curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+            export NVM_DIR="$HOME/.nvm"
+            . "$NVM_DIR/nvm.sh"
+            nvm install 20
+            echo 'export NVM_DIR="$HOME/.nvm"' >> "$BASH_ENV"
+            echo '. "$NVM_DIR/nvm.sh"' >> "$BASH_ENV"
+            echo 'nvm use 20' >> "$BASH_ENV"
+            node --version
+            npm --version
+
+      - run:
+          name: Install dependencies
+          command: npm ci
+
+      - run:
+          name: Sync Capacitor
+          command: npx cap sync android
+
+      - run:
+          name: Build APK
+          command: |
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug
+
+      - store_artifacts:
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          destination: idarat-almawlida.apk
+
+workflows:
+  build:
+    jobs:
+      - build-apk
