@@ -125,7 +125,51 @@ function balance(s){
  const paid=db.payments.filter(p=>p.subscriberId===s.id&&!p.cancelledAt).reduce((n,p)=>n+Number(p.amount||0),0);
  return Math.max(0,Number(s.billingOpeningBalance??s.previousDebt??0)+charges-paid);
 }
-function generatorsPage(){let rows=db.generators.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.location||'—')}</td><td>${db.boards.filter(b=>b.generatorId===g.id).length}</td><td>${db.subscribers.filter(s=>s.generatorId===g.id).length}</td><td>${esc(g.notes||'—')}</td><td>${actionBtns('generator',g)}</td></tr>`).join('');return `${title('المولدات','إضافة عدة مولدات وتعديل أسمائها ومواقعها',allowed('add')?btn('+ إضافة مولدة','add-generator'): '')}<div class="panel">${table(['اسم المولدة','الموقع','عدد السيطرات','عدد المشتركين','ملاحظات','الإجراءات'],rows)}</div>`}
+
+function setGeneratorCapacity(){
+ if(user?.role!=='admin'){
+  toast('تحديد السعة للمدير فقط');
+  return;
+ }
+ if(!db.generators.length){
+  toast('أضف مولدة أولاً');
+  return;
+ }
+ const options=db.generators.map(g=>
+  '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>'
+ ).join('');
+ modal('السعة الكلية للأمبيرات',
+  '<label class="field">اختر المولدة<select name="generatorId">'+options+'</select></label>'+
+  '<label class="field">السعة الكلية بالأمبير<input name="capacityAmps" type="number" min="1" step="0.5" required></label>',
+  'حفظ السعة'
+ );
+ const form=$('editForm');
+ const select=form.elements.generatorId;
+ const input=form.elements.capacityAmps;
+ function updateValue(){
+  const g=db.generators.find(x=>x.id===select.value);
+  input.value=g?.capacityAmps??'';
+ }
+ select.addEventListener('change',updateValue);
+ updateValue();
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const g=db.generators.find(x=>x.id===select.value);
+  const value=Number(input.value);
+  if(!g||!Number.isFinite(value)||value<=0){
+   toast('أدخل سعة صحيحة');
+   return;
+  }
+  g.capacityAmps=value;
+  log('تحديد السعة',g.name+' - '+value+' أمبير');
+  save();
+  closeModal();
+  render();
+  toast('تم حفظ السعة بنجاح');
+ };
+}
+
+function generatorsPage(){let rows=db.generators.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.location||'—')}</td><td>${db.boards.filter(b=>b.generatorId===g.id).length}</td><td>${db.subscribers.filter(s=>s.generatorId===g.id).length}</td><td>${esc(g.notes||'—')}</td><td>${actionBtns('generator',g)}</td></tr>`).join('');return `${title('المولدات','إضافة عدة مولدات وتعديل أسمائها ومواقعها',allowed('add')?btn('+ إضافة مولدة','add-generator')+btn('⚡ السعة الكلية للأمبيرات','set-generator-capacity','secondary capacity-btn'): '')}<div class="panel">${table(['اسم المولدة','الموقع','عدد السيطرات','عدد المشتركين','ملاحظات','الإجراءات'],rows)}</div>`}
 function boardsPage(){let rows=db.boards.map(b=>`<tr><td>${esc(b.name)}</td><td>${genName(b.generatorId)}</td><td>${esc(b.code||'—')}</td><td>${db.subscribers.filter(s=>s.boardId===b.id).length}</td><td>${actionBtns('board',b)}</td></tr>`).join('');return `${title('السيطرات','كل مولدة يمكن أن تحتوي على عدة سيطرات وقوائم مستقلة',allowed('add')?btn('+ إضافة سيطرة','add-board'): '')}<div class="panel">${table(['اسم السيطرة','المولدة التابعة','الرقم','عدد المشتركين','الإجراءات'],rows)}</div>`}
 
 function subscriberDetailsPage(){
@@ -474,7 +518,7 @@ save();render();toast('تم إرسال ورقة الاختبار للطابعة'
 }
 }catch(err){printerConnected=false;toast('تعذر تنفيذ أمر الطابعة: '+(err?.message||err))}
 }
-$('page').addEventListener('click',e=>{let back=e.target.closest('[data-action="page-back"]');if(back){goBack();return}let jump=e.target.closest('[data-page-jump]');if(jump){navigateTo(jump.dataset.pageJump);return}let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id0=b.dataset.id;if(a==='subscription-rate'){openSubscriptionRate(b.dataset.rateType);return}if(a==='subscriber-details'){selectedSubscriberId=id0;navigateTo('subscriber-details');return}if(a.startsWith('printer-')){printerAction(a,b.dataset.address);return}if(a==='add-generator'||a==='add-board'||a==='add-subscriber'||a==='add-user'){if(!allowed('add')&&a!=='add-user'){toast('لا تملك صلاحية الإضافة');return}if(a==='add-user'&&user.role!=='admin'){toast('هذه الصلاحية للمدير فقط');return}let t=a.replace('add-','');if((t==='board'||t==='subscriber')&&!db.generators.length){toast('أضف مولدة أولاً');return}if(t==='subscriber'&&!db.boards.length){toast('أضف سيطرة أولاً');return}openEntity(t);return}if(a.startsWith('edit-')){if(!allowed('edit'))return;let t=a.slice(5),col={generator:'generators',board:'boards',subscriber:'subscribers',user:'users'}[t];if(t==='user'&&user.role!=='admin')return;openEntity(t,db[col].find(x=>x.id===id0));return}if(a.startsWith('delete-')){if(!allowed('delete'))return;let t=a.slice(7);if((t==='user'||t==='subscriber')&&user.role!=='admin'){toast('الحذف النهائي للمشتركين والمستخدمين للمدير فقط');return}del(t,id0);return}if(a==='pay'){if(!allowed('payments'))return;pay(id0)}if(a==='cancel-payment'){cancelPayment(id0);return}if(a==='wallet-transfer'){transferWallet(id0);return}if(a==='add-expense'){addExpense();return}if(a==='backup')backup();if(a==='export-csv')csv();if(a==='print-report')window.print();if(a==='save-settings'){db.settings.companyName=$('companyName').value.trim()||'إدارة المولدة';log('إعدادات','تعديل اسم النشاط');save();toast('تم حفظ الاسم')}});
+$('page').addEventListener('click',e=>{let back=e.target.closest('[data-action="page-back"]');if(back){goBack();return}let jump=e.target.closest('[data-page-jump]');if(jump){navigateTo(jump.dataset.pageJump);return}let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id0=b.dataset.id;if(a==='set-generator-capacity'){setGeneratorCapacity();return}if(a==='subscription-rate'){openSubscriptionRate(b.dataset.rateType);return}if(a==='subscriber-details'){selectedSubscriberId=id0;navigateTo('subscriber-details');return}if(a.startsWith('printer-')){printerAction(a,b.dataset.address);return}if(a==='add-generator'||a==='add-board'||a==='add-subscriber'||a==='add-user'){if(!allowed('add')&&a!=='add-user'){toast('لا تملك صلاحية الإضافة');return}if(a==='add-user'&&user.role!=='admin'){toast('هذه الصلاحية للمدير فقط');return}let t=a.replace('add-','');if((t==='board'||t==='subscriber')&&!db.generators.length){toast('أضف مولدة أولاً');return}if(t==='subscriber'&&!db.boards.length){toast('أضف سيطرة أولاً');return}openEntity(t);return}if(a.startsWith('edit-')){if(!allowed('edit'))return;let t=a.slice(5),col={generator:'generators',board:'boards',subscriber:'subscribers',user:'users'}[t];if(t==='user'&&user.role!=='admin')return;openEntity(t,db[col].find(x=>x.id===id0));return}if(a.startsWith('delete-')){if(!allowed('delete'))return;let t=a.slice(7);if((t==='user'||t==='subscriber')&&user.role!=='admin'){toast('الحذف النهائي للمشتركين والمستخدمين للمدير فقط');return}del(t,id0);return}if(a==='pay'){if(!allowed('payments'))return;pay(id0)}if(a==='cancel-payment'){cancelPayment(id0);return}if(a==='wallet-transfer'){transferWallet(id0);return}if(a==='add-expense'){addExpense();return}if(a==='backup')backup();if(a==='export-csv')csv();if(a==='print-report')window.print();if(a==='save-settings'){db.settings.companyName=$('companyName').value.trim()||'إدارة المولدة';log('إعدادات','تعديل اسم النشاط');save();toast('تم حفظ الاسم')}});
 $('page').addEventListener('input',e=>{if(e.target.id==='subSearch'){let pos=e.target.selectionStart;render();let el=$('subSearch');el.focus();el.setSelectionRange(pos,pos)}});$('page').addEventListener('change',e=>{if(e.target.id==='subGen'||e.target.id==='dashGen'){selectedGenerator=e.target.value;render()}if(e.target.id==='restoreFile'){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.generators||!d.subscribers||!d.users)throw Error();if(confirm('سيتم استبدال البيانات الحالية. هل تريد المتابعة؟')){db=d;save();render();toast('تمت استعادة النسخة')}}catch{toast('ملف النسخة غير صالح')}};r.readAsText(f)}});
 function backup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-generator-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('تم تجهيز النسخة الاحتياطية')}
 function csv(){let rows=[['رقم الجوزة','الاسم','الهاتف','المولدة','السيطرة','الأمبير','سعر الأمبير','الرصيد'],...db.subscribers.map(s=>[s.code,s.name,s.phone,genName(s.generatorId),boardName(s.boardId),s.amps,rateForMonth(db.generators.find(g=>g.id===s.generatorId),['normal','gold','direct'].includes(s.subscriptionType)?s.subscriptionType:'normal',monthKey()),balance(s)])];let text='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='subscribers.csv';a.click();URL.revokeObjectURL(a.href)}
