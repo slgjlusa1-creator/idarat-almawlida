@@ -749,3 +749,29 @@ nav button.active,nav button:hover{
 #page .payment-btn:active {
   transform: scale(0.98);
 }
+
+
+/* Mobile payment button overflow fix */
+@media (max-width: 600px) {
+  #page .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  #page .payment-btn {
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 6px;
+    font-size: 11px;
+    gap: 4px;
+    white-space: normal;
+    line-height: 1.5;
+    text-align: center;
+  }
+  #page .payment-btn .payment-icon {
+    font-size: 13px;
+  }
+}
