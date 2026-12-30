@@ -520,6 +520,126 @@ log('مصروف',d.type+' — '+money(amount));save();closeModal();render();toas
 function settingsPage(){return `${title('الإعدادات والمزامنة','إدارة اسم النظام والنسخ الاحتياطي والربط السحابي')}<div class="grid2"><div class="panel"><h3>اسم النظام</h3><label class="field">اسم النشاط<input id="companyName" value="${esc(db.settings.companyName)}"></label><button class="primary" data-action="save-settings">حفظ الاسم</button></div><div class="panel"><h3>النسخ الاحتياطي</h3><p class="muted">احفظ نسخة من جميع المولدات والسيطرات والمشتركين والتسديدات والمستخدمين.</p><div class="actions">${btn('تنزيل نسخة احتياطية','backup','secondary')}<label class="soft-btn">استعادة نسخة<input id="restoreFile" type="file" accept="application/json" hidden></label></div></div></div><div class="panel"><h3>المزامنة السحابية</h3><div class="notice">الحفظ المحلي يعمل حالياً. المزامنة بين أكثر من هاتف تتطلب ربط قاعدة بيانات سحابية آمنة (مثل Supabase أو Firebase) وإنشاء حساب مشروع. لم يتم تفعيل الاتصال السحابي بعد، لذلك لا تعتبر البيانات متزامنة بين الأجهزة في هذه النسخة.</div><p><b>الحالة:</b> <span class="tag warn">بانتظار إعداد الخادم</span></p><p class="muted">بعد تجهيز مشروع السحابة نضيف تسجيل دخول لكل مستخدم ومزامنة تلقائية مع قواعد صلاحيات على الخادم.</p></div><div class="panel"><h3>سجل العمليات</h3>${table(['التاريخ','المستخدم','العملية','التفاصيل'],db.logs.slice(0,20).map(l=>`<tr><td>${new Date(l.date).toLocaleString('en-GB')}</td><td>${esc(l.user)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join(''))}</div>`}
 function field(label,name,value='',type='text',extra=''){return `<label class="field">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`}function selectField(label,name,items,value=''){return `<label class="field">${label}<select name="${name}">${items.map(x=>`<option value="${x.id}" ${x.id===value?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`}
 function modal(title,body,submitText='حفظ'){ $('modalRoot').innerHTML=`<div class="modal-backdrop" id="backdrop"><form class="modal" id="editForm"><h3>${title}</h3>${body}<div class="modal-actions"><button class="primary" type="submit">${submitText}</button><button class="soft-btn" type="button" id="cancelModal">إلغاء</button></div></form></div>`;$('cancelModal').onclick=closeModal;$('backdrop').onclick=e=>{if(e.target.id==='backdrop')closeModal()}}
+
+
+function receiptWhatsAppNumber(phone){
+ const raw=String(phone||'').trim();
+ const digits=raw.replace(/\D/g,'');
+ if(/^07\d{9}$/.test(digits))return '964'+digits.slice(1);
+ if(/^9647\d{9}$/.test(digits))return digits;
+ if(/^009647\d{9}$/.test(digits))return digits.slice(2);
+ return '';
+}
+function showReceiptPreview(data){
+ $('modalRoot').innerHTML=
+ '<div class="modal-backdrop" id="backdrop">'+
+ '<div class="modal receipt-preview-modal">'+
+ '<h3>معاينة الوصل</h3>'+
+ receiptTemplate(data)+
+ '<div class="modal-actions">'+
+ '<button type="button" class="printer-btn" id="shareReceiptImage">🖼️ مشاركة الوصل كصورة</button>'+
+ '<button type="button" class="printer-btn" id="shareReceiptText">📱 مشاركة الوصل كنص</button>'+
+ (receiptWhatsAppNumber(data.phone)?'<button type="button" class="printer-btn" id="sendReceiptWhatsApp">🟢 واتساب المشترك</button>':'')+
+ '<button type="button" class="soft-btn" id="closeReceiptPreview">إغلاق</button>'+
+ '</div></div></div>';
+
+ $('shareReceiptImage').onclick=async()=>{
+  const button=$('shareReceiptImage');
+  const paper=document.querySelector('.receipt-preview-modal .receipt-paper');
+  if(!paper||!window.ReceiptImage?.toBlob){
+   toast('مكتبة إنشاء الصور غير متاحة');
+   return;
+  }
+  button.disabled=true;
+  const original=button.textContent;
+  button.textContent='جاري تجهيز الصورة...';
+  try{
+   const blob=await window.ReceiptImage.toBlob(paper,{
+    backgroundColor:'#ffffff',
+    pixelRatio:2,
+    cacheBust:true
+   });
+   if(!blob)throw new Error('تعذر إنشاء الصورة');
+   const file=new File([blob],'receipt-'+data.receiptNo+'.png',{
+    type:'image/png'
+   });
+   if(navigator.share&&navigator.canShare?.({files:[file]})){
+    await navigator.share({
+     title:'وصل استلام',
+     files:[file]
+    });
+   }else{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('تم تجهيز الصورة للتنزيل والمشاركة');
+   }
+  }catch(err){
+   if(err.name!=='AbortError'){
+    console.error(err);
+    toast('تعذر إنشاء أو مشاركة صورة الوصل');
+   }
+  }finally{
+   button.disabled=false;
+   button.textContent=original;
+  }
+ };
+ $('shareReceiptText').onclick=async()=>{
+  const text=[
+   data.company,
+   data.generator,
+   'وصل استلام رقم: '+data.receiptNo,
+   'المشترك: '+data.subscriber,
+   'رقم الجوزة: '+data.socket,
+   'السيطرة: '+data.board,
+   'المبلغ المستلم: '+money(data.amount),
+   'الرصيد المتبقي: '+money(data.remaining),
+   'طريقة الدفع: '+data.method,
+   'المحاسب: '+data.accountant,
+   data.warning
+  ].join('\n');
+  try{
+   if(navigator.share){
+    await navigator.share({title:'وصل استلام',text});
+   }else{
+    await navigator.clipboard.writeText(text);
+    toast('تم نسخ تفاصيل الوصل للمشاركة');
+   }
+  }catch(err){
+   if(err.name!=='AbortError')
+    toast('تعذرت المشاركة');
+  }
+ };
+
+ const waButton=$('sendReceiptWhatsApp');
+ if(waButton)waButton.onclick=()=>{
+  const phone=receiptWhatsAppNumber(data.phone);
+  const text=[
+   data.company,
+   data.generator,
+   'وصل استلام رقم: '+data.receiptNo,
+   'المشترك: '+data.subscriber,
+   'رقم الجوزة: '+data.socket,
+   'السيطرة: '+data.board,
+   'المبلغ المستلم: '+money(data.amount),
+   'الرصيد المتبقي: '+money(data.remaining),
+   'طريقة الدفع: '+data.method,
+   'التاريخ: '+new Date(data.date).toLocaleString('en-GB'),
+   'المحاسب: '+data.accountant,
+   data.warning
+  ].join('\n');
+  window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank');
+ };
+ $('closeReceiptPreview').onclick=closeModal;
+ $('backdrop').onclick=e=>{
+  if(e.target.id==='backdrop')closeModal();
+ };
+}
 function closeModal(){$('modalRoot').innerHTML=''}function formData(e){return Object.fromEntries(new FormData(e.target).entries())}
 function openEntity(type,record={}){let editing=!!record.id;let titleText=(editing?'تعديل ':'إضافة ')+({generator:'مولدة',board:'سيطرة',subscriber:'مشترك',user:'مستخدم'}[type]);let body='';if(type==='generator'){let r=record.monthlyRates||{};body=field('اسم المولدة','name',record.name||'')+field('الموقع','location',record.location||'')+(user?.role==='admin'?`<h4>سعر الأمبير الشهري</h4><div class="form-grid">${field('الاشتراك العادي','rateNormal',r.normal||0,'number','min="0" step="any"')}${field('الاشتراك الذهبي','rateGold',r.gold||0,'number','min="0" step="any"')}${field('الاشتراك المباشر','rateDirect',r.direct||0,'number','min="0" step="any"')}</div>`:`<p>أسعار الأمبير الشهرية: عادي ${money(r.normal||0)} — ذهبي ${money(r.gold||0)} — مباشر ${money(r.direct||0)}</p>`)+`<label class="field">ملاحظات<textarea name="notes">${esc(record.notes||'')}</textarea></label>`;}if(type==='board')body=selectField('المولدة','generatorId',db.generators,record.generatorId||db.generators[0]?.id)+field('اسم السيطرة','name',record.name||'')+field('رقم السيطرة','code',record.code||'');if(type==='subscriber')body=selectField('المولدة','generatorId',db.generators,record.generatorId||db.generators[0]?.id)+selectField('السيطرة','boardId',db.boards.filter(b=>!record.generatorId||b.generatorId===record.generatorId),record.boardId||db.boards[0]?.id)+`<label class="field">نوع الاشتراك<select name="subscriptionType"><option value="normal" ${!record.subscriptionType||record.subscriptionType==='normal'?'selected':''}>عادي</option><option value="gold" ${record.subscriptionType==='gold'?'selected':''}>ذهبي</option><option value="direct" ${record.subscriptionType==='direct'?'selected':''}>مباشر</option></select></label><div class="form-grid"><label class="field">حالة الاشتراك<select name="status"><option value="active" ${record.status!=='suspended'?'selected':''}>نشط</option><option value="suspended" ${record.status==='suspended'?'selected':''}>معلّق</option></select></label>${field('اسم المشترك','name',record.name||'')}${field('رقم الجوزة','code',record.code||'')}${field('رقم الهاتف','phone',record.phone||'','tel')}${field('عدد الأمبيرات','amps',record.amps||'','number','min="0" step="0.5"')}${field('دين سابق','previousDebt',record.previousDebt||'0','number','min="0"')}</div><label class="field">العنوان / ملاحظات<textarea name="note">${esc(record.note||'')}</textarea></label>`;if(type==='user')body=`<div class="form-grid">${field('الاسم','name',record.name||'')}${field('اسم المستخدم','username',record.username||'')}${field('كلمة المرور','password',record.password||'','text')}</div><label class="field">الدور<select name="role"><option value="accountant" ${record.role==='accountant'?'selected':''}>محاسب</option><option value="viewer" ${record.role==='viewer'?'selected':''}>مشاهد</option></select></label><h4>الصلاحيات</h4><div class="permission-grid">${PERMS.map(([p,l])=>`<label class="checkline"><input type="checkbox" name="permissions" value="${p}" ${(record.permissions||['view','payments','reports']).includes(p)?'checked':''}>${l}</label>`).join('')}</div>`;
  modal(titleText,`<div class="form-grid">${body}</div>`);$('editForm').onsubmit=e=>{e.preventDefault();let d=formData(e);if(type==='user')d.permissions=[...e.target.querySelectorAll('[name="permissions"]:checked')].map(x=>x.value);if(type==='generator'){
@@ -601,6 +721,53 @@ function cancelPayment(id0){
  p.cancelledById=user.id;
  log('إلغاء وصل','الوصل رقم '+(p.receiptNo||'—')+' — '+(s?.name||'مشترك')+' — '+money(p.amount));
  save();render();toast('تم إلغاء الوصل واستبعاده من الحسابات');
+}
+
+function receiptData(p,s){
+ const board=db.boards.find(b=>b.id===s.boardId);
+ const remaining=balance(s);
+ return {
+  company:db.settings.companyName||'إدارة المولدة',
+  generator:genName(s.generatorId),
+  receiptNo:p.receiptNo||'—',
+  subscriber:s.name||'—',
+  phone:s.phone||'',
+  socket:s.code||'—',
+  board:board?.name||'—',
+  boardCode:board?.code||'',
+  amount:Number(p.amount||0),
+  remaining,
+  debt:remaining>0?remaining:0,
+  method:p.method||'نقداً',
+  date:p.date,
+  accountant:p.accountantName||p.by||'—',
+  note:p.note||'',
+  warning:'المولد غير مسؤول عن الجوزات والأسلاك وعن أي أضرار أو أعطال للأجهزة الكهربائية.'
+ };
+}
+
+function receiptTemplate(d){
+ const row=(label,value)=>'<div class="receipt-row"><b>'+esc(label)+'</b><span>'+esc(value)+'</span></div>';
+ const date=new Date(d.date);
+ return '<div class="receipt-paper" dir="rtl">'+
+ '<header><h2>'+esc(d.company)+'</h2><h3>'+esc(d.generator)+'</h3><strong>وصل استلام</strong></header>'+
+ '<div class="receipt-numbers">'+
+ '<span>رقم الوصل: '+esc(d.receiptNo)+'</span>'+
+ '<span>رقم الجوزة: '+esc(d.socket)+'</span>'+
+ '<span>السيطرة: '+esc(d.board)+' '+esc(d.boardCode)+'</span></div>'+
+ row('اسم المشترك',d.subscriber)+
+ (d.phone?row('رقم الموبايل',d.phone):'')+
+ '<div class="receipt-amount">'+row('المبلغ المستلم',money(d.amount))+'</div>'+
+ row('الرصيد المتبقي / الديون المستحقة',money(d.remaining))+
+ row('طريقة الدفع',d.method)+
+ '<hr>'+
+ row('التاريخ',date.toLocaleDateString('en-GB'))+
+ row('الوقت',date.toLocaleTimeString('en-GB'))+
+ row('اسم المحاسب',d.accountant)+
+ (d.note?row('ملاحظات',d.note):'')+
+ '<div class="receipt-thanks">شكراً لتسديدكم</div>'+
+ '<div class="receipt-warning"><b>ملاحظة</b><p>'+esc(d.warning)+'</p></div>'+
+ '</div>';
 }
 async function receipt(p,s){
  if(!p||p.cancelledAt){toast('لا يمكن طباعة وصل ملغى');return}
@@ -697,7 +864,18 @@ if(action==='printer-settings'){
  return;
 }
 if(action==='printer-preview'){
- toast('معاينة الوصل قيد التجهيز');
+ const p=db.payments.slice().reverse().find(x=>!x.cancelledAt);
+ if(!p){
+  toast('لا يوجد وصل محفوظ للمعاينة');
+  return;
+ }
+ const subscriber=db.subscribers.find(x=>x.id===p.subscriberId);
+ if(!subscriber){
+  toast('تعذر العثور على بيانات المشترك');
+  return;
+ }
+ const data=receiptData(p,subscriber);
+ showReceiptPreview(data);
  return;
 }
 if(action==='printer-refresh'){
