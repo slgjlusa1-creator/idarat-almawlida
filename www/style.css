@@ -707,3 +707,19 @@ nav button.active,nav button:hover{
  #page .pricing-card strong{font-size:11px}
  #page .pricing-price{font-size:14px}
 }
+
+/* زر تسديد المشترك */
+#page .payment-btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ padding:7px 12px;border:1px solid #b9c9d8;border-radius:10px;
+ color:#172b40;background:linear-gradient(145deg,#f8fafc,#dce4ec);
+ box-shadow:0 3px 0 #aab8c6,0 5px 10px #17324a20,inset 0 1px 2px #fff;
+ font-size:12px;font-weight:800;
+}
+#page .payment-btn .payment-icon{font-size:17px;line-height:1;}
+#page .payment-btn:active{transform:translateY(2px);}
+
+#page .payment-btn .payment-icon{
+ color:#e53935;
+ filter:drop-shadow(0 1px 1px #0002);
+}
