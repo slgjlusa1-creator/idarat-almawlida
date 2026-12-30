@@ -350,17 +350,21 @@ function pay(id0){
  modal('تسجيل تسديد',`
  <p><b>${esc(s.name)}</b> — الرصيد المتبقي: <b>${money(due)}</b></p>
  <label class="field">نوع التسديد
- <select name="paymentType"><option value="full">تسديد كامل</option><option value="partial">تسديد جزئي</option></select></label>
- ${field('المبلغ المستلم','amount',due,'number','min="1" step="any" required')}
+ <select name="paymentType"><option value="partial">تسديد جزئي</option><option value="full">تسديد كامل</option></select></label>
+ ${field('المبلغ المستلم','amount','','number','min="1" step="any" required')}
  ${field('طريقة الدفع','method','نقداً')}
  <label class="field">ملاحظات<textarea name="note"></textarea></label>
- <p class="muted">التسديد الكامل يحسب الرصيد تلقائياً، والجزئي حسب المبلغ الذي تدخله.</p>
+ <p class="muted">أدخل المبلغ المستلم فعلياً. التسديد الكامل يجب أن يساوي كامل الرصيد المتبقي، والتسديد الجزئي يُخصم من الرصيد.</p>
  `,'تسجيل وطباعة وصل');
  $('editForm').onsubmit=e=>{
   e.preventDefault();
   const d=formData(e);
   const currentDue=balance(s);
-  const amount=d.paymentType==='full'?currentDue:Number(d.amount);
+  const amount=Number(d.amount);
+  if(d.paymentType==='full' && amount!==currentDue){
+    toast('التسديد الكامل يجب أن يساوي الرصيد المتبقي');
+    return;
+  }
   if(currentDue<=0){toast('لا يوجد رصيد مستحق');return}
   if(!Number.isFinite(amount)||amount<=0){toast('أدخل مبلغاً صحيحاً');return}
   if(amount>currentDue){toast('المبلغ أكبر من الرصيد المتبقي');return}
