@@ -723,3 +723,29 @@ nav button.active,nav button:hover{
  color:#e53935;
  filter:drop-shadow(0 1px 1px #0002);
 }
+
+
+/* Red payment and print button */
+#page .payment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: linear-gradient(145deg, #f52222, #c90000);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 3px 6px #b0000026;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+#page .payment-btn .payment-icon {
+  color: #ffffff;
+  font-size: 16px;
+  filter: none;
+}
+#page .payment-btn:active {
+  transform: scale(0.98);
+}
