@@ -1291,3 +1291,121 @@ nav button.active,nav button:hover{
     gap: 9px;
   }
 }
+
+/* ===== PT_210 Printer Settings ===== */
+
+.printer-page {
+  direction: rtl;
+  color: #17334d;
+}
+
+.printer-page .printer-card {
+  background: linear-gradient(145deg,#ffffff,#edf5ff);
+  border: 1px solid #cbdff3;
+  border-radius: 22px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 5px 0 #c5d9ed,0 9px 20px #17334d12;
+}
+
+.printer-page .printer-heading {
+  font-size: 21px;
+  font-weight: 900;
+  color: #124578;
+  margin-bottom: 15px;
+}
+
+.printer-page .printer-status {
+  display: inline-block;
+  background: #dcf6e9;
+  color: #087b50;
+  padding: 7px 15px;
+  border-radius: 30px;
+  font-weight: 800;
+}
+
+.printer-page .printer-status.offline {
+  background: #ffe5e5;
+  color: #c52e3b;
+}
+
+.printer-page .printer-actions {
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.printer-page .printer-btn {
+  padding: 13px 8px;
+  border-radius: 14px;
+  background: linear-gradient(145deg,#fafdff,#dcecff);
+  border: 1px solid #bdd5ed;
+  color: #15558f;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #b6cee5;
+}
+
+.printer-page .printer-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #b6cee5;
+}
+
+.printer-page .printer-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e2eaf3;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.printer-page .printer-option:last-child {
+  border-bottom: none;
+}
+
+.printer-page .printer-option input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  accent-color: #15966a;
+}
+
+.printer-page .printer-option input[type="number"],
+.printer-page .printer-option select {
+  width: 100px;
+  max-width: 45%;
+  padding: 8px;
+  border: 1px solid #c5d9ed;
+  border-radius: 10px;
+  background: white;
+  color: #17334d;
+  text-align: center;
+}
+
+.printer-page .printer-device {
+  background: #f5faff;
+  border: 1px solid #cbdff3;
+  border-radius: 14px;
+  padding: 13px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.printer-page .printer-device.selected {
+  background: #e0f0ff;
+  border-color: #67a9e8;
+}
+
+.printer-page .printer-device small {
+  display: block;
+  color: #718195;
+  margin: 5px 0;
+}
+
+@media(min-width:700px) {
+  .printer-page .printer-actions {
+    grid-template-columns: repeat(4,1fr);
+  }
+}

@@ -16,19 +16,24 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
  import android.Manifest;
  import android.annotation.SuppressLint;
  import android.app.Activity;
-@@ -100,6 +109,68 @@
+@@ -100,6 +109,73 @@
          }
      }
  
 +
 +    public void printArabic(String data) throws RuntimeException {
++        printArabic(data, 24, 8);
++    }
++
++    public void printArabic(String data, int fontSize, int marginSize) throws RuntimeException {
 +        try {
 +            final int width = 384;
-+            final int margin = 8;
++            final int margin = Math.max(0, Math.min(30, marginSize));
++            fontSize = Math.max(12, Math.min(48, fontSize));
 +
 +            TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 +            paint.setColor(Color.BLACK);
-+            paint.setTextSize(24);
++            paint.setTextSize(fontSize);
 +            paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
 +
 +            StaticLayout layout = StaticLayout.Builder
@@ -88,7 +93,7 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
 diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
 --- a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
 +++ b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
-@@ -45,7 +45,19 @@
+@@ -45,7 +45,21 @@
          }
      }
  
@@ -97,7 +102,9 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
 +    public void printArabic(PluginCall call) {
 +        try {
 +            String data = call.getString("data");
-+            implementation.printArabic(data);
++            int fontSize = call.getInt("fontSize", 24);
++            int margin = call.getInt("margin", 8);
++            implementation.printArabic(data, fontSize, margin);
 +            call.resolve();
 +        } catch (RuntimeException e) {
 +            call.reject(e.getMessage(), e);

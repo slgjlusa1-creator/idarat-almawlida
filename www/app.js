@@ -1,6 +1,18 @@
 (()=>{'use strict';
 const KEY='mawlida_manager_v1';const PERMS=[['view','عرض البيانات'],['add','إضافة البيانات'],['edit','تعديل البيانات'],['delete','حذف البيانات'],['payments','تسجيل التسديدات'],['prices','تعديل الأسعار'],['reports','عرض التقارير'],['staff','إدارة المستخدمين']];
 const defaults=()=>({settings:{companyName:'إدارة المولدة',currency:'د.ع'},users:[{id:'u1',name:'المدير العام',username:'admin',password:'admin123',role:'admin',permissions:PERMS.map(x=>x[0])}],generators:[{id:'g1',name:'المولدة الرئيسية',location:'',notes:''}],boards:[{id:'b1',generatorId:'g1',name:'السيطرة الأولى',code:'1'}],subscribers:[],payments:[],logs:[],monthlyCharges:[],billingStartMonth:'2027-01',walletTransfers:[],expenses:[],receiptCounter:0,receiptPrintCounter:0});
+const PRINTER_DEFAULTS={
+  paperWidth:58,
+  fontSize:18,
+  titleSize:24,
+  amountSize:22,
+  marginTop:3,
+  marginBottom:3,
+  copies:1,
+  autoConnect:true,
+  reconnect:true,
+  connectOnOpen:true
+};
 let db=load(),user=null,page='dashboard',selectedGenerator='all',selectedSubscriberId=null,printerDevices=[],printerConnected=false,printerConnecting=false,printerAutoConnect=true,pageHistory=[];const $=id=>document.getElementById(id);function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||defaults();d.walletTransfers=d.walletTransfers||[];d.expenses=d.expenses||[];d.monthlyCharges=d.monthlyCharges||[];d.billingStartMonth=d.billingStartMonth||'2027-01';d.receiptCounter=Number(d.receiptCounter||0);d.receiptPrintCounter=Number(d.receiptPrintCounter||0);return d}catch{return defaults()}}function save(){localStorage.setItem(KEY,JSON.stringify(db));$('syncStatus').textContent='● محفوظ محلياً'}function id(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function money(n){return Number(n||0).toLocaleString('en-US')+' د.ع'}function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2400)}function log(action,detail){db.logs.unshift({id:id(),date:new Date().toISOString(),user:user?.name||'النظام',action,detail});db.logs=db.logs.slice(0,500)}function allowed(p){return user&&(user.role==='admin'||user.permissions?.includes(p))}function genName(gid){return db.generators.find(x=>x.id===gid)?.name||'—'}function boardName(bid){return db.boards.find(x=>x.id===bid)?.name||'—'}function activeSubs(){return db.subscribers.filter(s=>selectedGenerator==='all'||s.generatorId===selectedGenerator)}
 async function connectSavedPrinter(silent=true){
 if(!printerAutoConnect||printerConnected||printerConnecting)return;
@@ -58,17 +70,47 @@ return title('الإدارة والضبط','إدارة المولدات والم
 '<button class="quick" data-page-jump="printer"><b>الطابعة الحرارية PT_210</b><small>اختيار واتصال واختبار الطباعة</small></button><button class="quick" data-page-jump="settings"><b>الإعدادات</b><small>النسخ الاحتياطي والمزامنة</small></button></div>'+
 '<div class="notice">الطابعة الحرارية PT_210: سيُجهّز اتصال البلوتوث المباشر واختباره.</div>';
 }
+
 function printerPage(){
-const selected=db.settings.printerAddress||'';
-return title('الطابعة الحرارية PT_210','إدارة اتصال البلوتوث والطباعة')+
-'<div class="panel"><h3>الطابعة المقترنة</h3><p>اختر الطابعة من الأجهزة المقترنة مسبقاً في الهاتف.</p>'+
-'<button class="primary" data-action="printer-refresh">البحث عن الأجهزة المقترنة</button> '+
-'<button class="secondary" data-action="printer-disconnect">قطع الاتصال</button>'+
-'<p>حالة الاتصال: <b>'+(printerConnected?'متصلة':'غير متصلة')+'</b></p>'+
-'<div class="table-wrap"><table><thead><tr><th>اسم الجهاز</th><th>عنوان البلوتوث</th><th>الإجراء</th></tr></thead><tbody>'+
-(printerDevices.length?printerDevices.map(d=>'<tr><td>'+esc(d.name||'طابعة')+'</td><td>'+esc(d.address)+'</td><td><button class="mini" data-action="printer-connect" data-address="'+esc(d.address)+'">اتصال</button></td></tr>').join(''):'<tr><td colspan="3" class="empty">لم تُعرض أجهزة بعد. اضغط البحث.</td></tr>')+
-'</tbody></table></div><p>الطابعة المختارة: '+(selected?esc(selected):'لم يتم الاختيار')+'</p>'+
-'<button class="primary" data-action="printer-test">طباعة ورقة اختبار</button></div>';
+ const selected=db.settings.printerAddress||'';
+ const name=db.settings.printerName||'PT_210';
+ const ps={...PRINTER_DEFAULTS,...(db.settings.printerOptions||{})};
+ const option=(label,key)=>'<label class="printer-option"><span>'+label+'</span><input type="checkbox" data-printer-option="'+key+'" '+(ps[key]?'checked':'')+'></label>';
+ const number=(label,key,min,max)=>'<label class="printer-option"><span>'+label+'</span><input type="number" min="'+min+'" max="'+max+'" value="'+ps[key]+'" data-printer-option="'+key+'"></label>';
+ return title('إدارة الطابعة','إعدادات الاتصال والطباعة')+
+ '<div class="printer-page">'+
+ '<div class="printer-card" id="printer-main-card">'+
+ '<div class="printer-heading">🖨️ '+esc(name)+'</div>'+
+ '<p>طابعة حرارية بلوتوث</p>'+
+ '<span class="printer-status '+(printerConnected?'':'offline')+'">'+(printerConnected?'● متصلة':'● غير متصلة')+'</span>'+
+ '<p><small>عنوان الطابعة: '+esc(selected||'لم يتم الاختيار')+'</small></p>'+
+ '<div class="printer-actions">'+
+ '<button class="printer-btn" data-action="printer-disconnect">قطع الاتصال</button>'+
+ '<button class="printer-btn" data-action="printer-test">اختبار الطباعة</button>'+
+ '<button class="printer-btn" data-action="printer-preview">معاينة الوصل</button>'+
+ '<button class="printer-btn" data-action="printer-settings">إعدادات الطباعة</button>'+
+ '</div></div>'+
+ '<div class="printer-card"><div class="printer-heading">🔗 الاتصال التلقائي</div>'+
+ option('الاتصال التلقائي بالطابعة','autoConnect')+
+ option('إعادة الاتصال عند الانقطاع','reconnect')+
+ option('الاتصال عند فتح التطبيق','connectOnOpen')+
+ '</div>'+
+ '<div class="printer-card" id="printer-settings-card"><div class="printer-heading">⚙️ إعدادات الطباعة</div>'+
+ number('حجم الخط','fontSize',10,40)+
+ number('حجم عنوان الوصل','titleSize',12,48)+
+ number('حجم المبلغ والأرقام','amountSize',12,48)+
+ '<label class="printer-option"><span>عرض الورق</span><select data-printer-option="paperWidth"><option value="58" '+(ps.paperWidth==58?'selected':'')+'>58 ملم</option><option value="80" '+(ps.paperWidth==80?'selected':'')+'>80 ملم</option></select></label>'+
+ number('الهامش العلوي','marginTop',0,30)+
+ number('الهامش السفلي','marginBottom',0,30)+
+ number('عدد النسخ','copies',1,5)+
+ '<button class="printer-btn" data-action="printer-save-options">💾 حفظ الإعدادات</button>'+
+ '</div>'+
+ '<div class="printer-card"><div class="printer-heading">ᛒ الأجهزة المقترنة</div>'+
+ '<button class="printer-btn" data-action="printer-refresh">تحديث الأجهزة</button>'+
+ (printerDevices.length?printerDevices.map(d=>
+ '<div class="printer-device '+(selected===d.address?'selected':'')+'"><b>'+esc(d.name||'جهاز بلوتوث')+'</b><small>'+esc(d.address)+'</small><button class="printer-btn" data-action="printer-connect" data-address="'+esc(d.address)+'">اتصال</button></div>'
+ ).join(''):'<p>اضغط تحديث لعرض الأجهزة المقترنة.</p>')+
+ '</div></div>';
 }
 function dashboardPage(){return `<div class="home-section-title">أقسام إدارة المولدة</div>
 <div class="home-grid">
@@ -583,7 +625,12 @@ async function receipt(p,s){
  ];
  try{
   if(!printerConnected){await bt.connect({address});printerConnected=true}
-  await bt.printArabic({data:lines.join('\n')+'\n\n\n'});
+  const ps={...PRINTER_DEFAULTS,...(db.settings.printerOptions||{})};
+  await bt.printArabic({
+   data:lines.join('\n')+'\n',
+   fontSize:ps.fontSize,
+   margin:ps.marginTop
+  });
   db.receiptPrintCounter=Number(db.receiptPrintCounter||0)+1;
   save();
   toast('تم إرسال وصل التسديد إلى الطابعة');
@@ -616,10 +663,43 @@ function del(type,id0){
  save();render();toast('تم الحذف بنجاح');
 }
 
+
+function savePrinterOptions(){
+ const options={...PRINTER_DEFAULTS,...(db.settings.printerOptions||{})};
+ document.querySelectorAll('[data-printer-option]').forEach(el=>{
+  const key=el.dataset.printerOption;
+  if(el.type==='checkbox'){
+   options[key]=el.checked;
+  }else{
+   const n=Number(el.value);
+   const min=Number(el.min||0);
+   const max=Number(el.max||100);
+   options[key]=Math.max(min,Math.min(max,n));
+  }
+ });
+ db.settings.printerOptions=options;
+ printerAutoConnect=options.autoConnect;
+ save();
+ toast('تم حفظ إعدادات الطابعة');
+}
 async function printerAction(action,address){
 const bt=window.BluetoothPrinter;
 if(!bt){toast('إضافة الطابعة غير متاحة');return}
 try{
+
+if(action==='printer-save-options'){
+ savePrinterOptions();
+ return;
+}
+if(action==='printer-settings'){
+ document.getElementById('printer-settings-card')
+ ?.scrollIntoView({behavior:'smooth',block:'start'});
+ return;
+}
+if(action==='printer-preview'){
+ toast('معاينة الوصل قيد التجهيز');
+ return;
+}
 if(action==='printer-refresh'){
 const r=await bt.list();
 printerDevices=r.devices||[];
