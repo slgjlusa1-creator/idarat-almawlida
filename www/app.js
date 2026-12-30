@@ -355,7 +355,7 @@ function pay(id0){
  ${field('طريقة الدفع','method','نقداً')}
  <label class="field">ملاحظات<textarea name="note"></textarea></label>
  <p class="muted">أدخل المبلغ المستلم فعلياً. التسديد الكامل يجب أن يساوي كامل الرصيد المتبقي، والتسديد الجزئي يُخصم من الرصيد.</p>
- `,'تسجيل وطباعة وصل');
+ `,'تسديد وطباعة وصل');
  $('editForm').onsubmit=e=>{
   e.preventDefault();
   const d=formData(e);
