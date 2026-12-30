@@ -1,4 +1,5 @@
 diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
+index cbb7ecb..d727ae7 100644
 --- a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
 +++ b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinter.java
 @@ -1,5 +1,14 @@
@@ -16,7 +17,7 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
  import android.Manifest;
  import android.annotation.SuppressLint;
  import android.app.Activity;
-@@ -100,6 +109,73 @@
+@@ -100,6 +109,149 @@ public class BluetoothPrinter {
          }
      }
  
@@ -87,13 +88,90 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
 +        }
 +    }
 +
++    public void printImage(String base64) throws RuntimeException {
++        try {
++            String clean = base64.contains(",")
++                ? base64.substring(base64.indexOf(",") + 1)
++                : base64;
++
++            byte[] bytes = android.util.Base64.decode(
++                clean, android.util.Base64.DEFAULT
++            );
++
++            Bitmap image = android.graphics.BitmapFactory.decodeByteArray(
++                bytes, 0, bytes.length
++            );
++
++            if (image == null)
++                throw new IllegalArgumentException("Invalid image");
++
++            final int width = 384;
++            int height = Math.round(
++                image.getHeight() * (width / (float) image.getWidth())
++            );
++
++            if (height <= 0 || height > 12000)
++                throw new IllegalArgumentException("Invalid height");
++
++            Bitmap scaled = Bitmap.createScaledBitmap(
++                image, width, height, true
++            );
++
++            if (scaled != image) image.recycle();
++
++            OutputStream stream = mBluetoothSocket.getOutputStream();
++            stream.write(new byte[]{0x1B, 0x40});
++
++            final int rowBytes = width / 8;
++            final int chunk = 192;
++
++            for (int start = 0; start < height; start += chunk) {
++                int rows = Math.min(chunk, height - start);
++                byte[] raster = new byte[rowBytes * rows];
++
++                for (int y = 0; y < rows; y++) {
++                    for (int x = 0; x < width; x++) {
++                        int pixel = scaled.getPixel(x, start + y);
++                        int gray = (
++                            Color.red(pixel) * 299 +
++                            Color.green(pixel) * 587 +
++                            Color.blue(pixel) * 114
++                        ) / 1000;
++
++                        if (gray < 160)
++                            raster[y * rowBytes + x / 8] |=
++                                (byte)(0x80 >> (x % 8));
++                    }
++                }
++
++                stream.write(new byte[]{
++                    0x1D, 0x76, 0x30, 0,
++                    (byte)rowBytes, 0,
++                    (byte)(rows & 0xFF),
++                    (byte)((rows >> 8) & 0xFF)
++                });
++
++                stream.write(raster);
++                stream.flush();
++            }
++
++            stream.write(new byte[]{0x0A});
++            stream.flush();
++            scaled.recycle();
++
++        } catch (Exception e) {
++            throw new RuntimeException("Could not print image", e);
++        }
++    }
++
      public void disconnect() throws RuntimeException {
          try {
              mBluetoothSocket.close();
 diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
+index 58061cb..dc1bbe0 100644
 --- a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
 +++ b/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/main/java/dev/duma/capacitor/bluetoothprinter/BluetoothPrinterPlugin.java
-@@ -45,7 +45,21 @@
+@@ -45,7 +45,21 @@ public class BluetoothPrinterPlugin extends Plugin {
          }
      }
  
@@ -115,3 +193,21 @@ diff --git a/node_modules/@kduma-autoid/capacitor-bluetooth-printer/android/src/
      public void disconnect(PluginCall call) {
          try {
              implementation.disconnect();
+@@ -55,6 +69,17 @@ public class BluetoothPrinterPlugin extends Plugin {
+         }
+     }
+ 
++    @PluginMethod
++    public void printImage(PluginCall call) {
++        try {
++            String data = call.getString("data");
++            implementation.printImage(data);
++            call.resolve();
++        } catch (RuntimeException e) {
++            call.reject(e.getMessage(), e);
++        }
++    }
++
+     @PluginMethod
+     public void connectAndPrint(PluginCall call) throws InterruptedException {
+         try {

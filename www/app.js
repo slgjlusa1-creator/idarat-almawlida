@@ -769,6 +769,30 @@ function receiptTemplate(d){
  '<div class="receipt-warning"><b>ملاحظة</b><p>'+esc(d.warning)+'</p></div>'+
  '</div>';
 }
+
+async function receiptImageData(data){
+ if(!window.ReceiptImage?.toPng)
+  throw new Error('مكتبة الصور غير متاحة');
+
+ const holder=document.createElement('div');
+ holder.style.cssText='position:fixed;left:-10000px;top:0;width:384px;background:white;z-index:-1;';
+ holder.innerHTML=receiptTemplate(data);
+ document.body.appendChild(holder);
+
+ try{
+  const paper=holder.querySelector('.receipt-paper');
+  paper.style.width='384px';
+  paper.style.maxWidth='none';
+  paper.style.margin='0';
+  return await window.ReceiptImage.toPng(paper,{
+   backgroundColor:'#ffffff',
+   pixelRatio:1,
+   cacheBust:true
+  });
+ }finally{
+  holder.remove();
+ }
+}
 async function receipt(p,s){
  if(!p||p.cancelledAt){toast('لا يمكن طباعة وصل ملغى');return}
  const bt=window.BluetoothPrinter;
@@ -793,11 +817,11 @@ async function receipt(p,s){
  try{
   if(!printerConnected){await bt.connect({address});printerConnected=true}
   const ps={...PRINTER_DEFAULTS,...(db.settings.printerOptions||{})};
-  await bt.printArabic({
-   data:lines.join('\n')+'\n',
-   fontSize:ps.fontSize,
-   margin:ps.marginTop
-  });
+  const data=receiptData(p,s);
+  const image=await receiptImageData(data);
+  if(!bt.printImage)
+   throw new Error('طباعة الصور غير مدعومة في هذه النسخة');
+  await bt.printImage({data:image});
   db.receiptPrintCounter=Number(db.receiptPrintCounter||0)+1;
   save();
   toast('تم إرسال وصل التسديد إلى الطابعة');
