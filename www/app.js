@@ -267,10 +267,28 @@ function expensesPage(){
 if(user.role!=='admin')return '<div class="panel">المصروفات متاحة للمدير فقط.</div>';
 const types=['صرفيات الكاز','مصروفات الصيانة','الرواتب','مصروفات أخرى'];
 let total=db.expenses.reduce((n,x)=>n+Number(x.amount||0),0);
-let cards=types.map(t=>'<div class="panel"><h3>'+t+'</h3><strong>'+money(db.expenses.filter(x=>x.type===t).reduce((n,x)=>n+Number(x.amount||0),0))+'</strong></div>').join('');
+let cards=types.map(t=>{
+const amount=db.expenses.filter(x=>x.type===t).reduce((n,x)=>n+Number(x.amount||0),0);
+const percent=total>0?(amount/total*100):0;
+return '<div class="panel expense-card"><h3>'+t+'</h3><strong>'+money(amount)+'</strong><span class="expense-percent">'+percent.toFixed(1)+'%</span><div class="expense-progress"><div class="expense-progress-fill" style="width:'+percent+'%"></div></div></div>';
+}).join('');
+const expenseColors=["#ef5350","#9575cd","#20ad70","#ff9c28"];
+const expenseAmounts=types.map(t=>db.expenses.filter(x=>x.type===t).reduce((n,x)=>n+Number(x.amount||0),0));
+let chartPosition=0;
+const chartParts=expenseAmounts.map((amount,i)=>{
+const start=chartPosition;
+chartPosition+=total>0?amount/total*100:0;
+return expenseColors[i]+" "+start+"% "+chartPosition+"%";
+});
+const chartBackground=total>0?"conic-gradient("+chartParts.join(",")+")":"#cbd5e1";
+const chartLegend=types.map((t,i)=>{
+const percent=total>0?expenseAmounts[i]/total*100:0;
+return "<div class=\"expense-legend-row\"><span class=\"expense-legend-color\" style=\"background:"+expenseColors[i]+"\"></span><b>"+t+"</b><strong>"+percent.toFixed(1)+"%</strong></div>";
+}).join("");
+const expenseChart=`<div class="panel expense-chart-panel"><div class="expense-chart-layout"><div class="expense-chart-legend">${chartLegend}</div><div class="expense-donut" style="background:${chartBackground}"><div class="expense-donut-center"><b>إجمالي المصروفات</b><strong>${money(total)}</strong></div></div></div></div>`;
 let rows=db.expenses.slice().reverse().map(x=>'<tr><td>'+new Date(x.date).toLocaleString('en-GB')+'</td><td>'+esc(x.type)+'</td><td>'+money(x.amount)+'</td><td>'+esc(x.note||'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>').join('');
 return title('المصروفات','إدارة مصروفات المولدة',btn('+ تسجيل مصروف','add-expense'))+
-'<div class="grid2">'+cards+'</div><div class="panel"><h3>إجمالي المصروفات: '+money(total)+'</h3></div>'+
+'<div class="grid2 expense-grid">'+cards+'</div>'+expenseChart+'<div class="panel expense-total-banner"><h3>إجمالي المصروفات: '+money(total)+'</h3></div>'+
 '<div class="panel"><h3>سجل المصروفات</h3>'+table(['التاريخ','التصنيف','المبلغ','الملاحظات','المسجل'],rows)+'</div>';
 }
 function addExpense(){
