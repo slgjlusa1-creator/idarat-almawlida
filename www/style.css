@@ -1159,3 +1159,135 @@ nav button.active,nav button:hover{
     max-width: 100%;
   }
 }
+
+/* Interactive report donut charts */
+.report-donut-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  color: #17334d;
+  text-align: center;
+  min-width: 0;
+  padding: 8px 3px;
+}
+.report-donut {
+  width: min(35vw, 145px);
+  height: min(35vw, 145px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--report-color) calc(var(--report-percent) * 1%),#e4eef8 0);
+  border: 1px solid #a9c5df;
+}
+.report-donut b {
+  width: 73%;
+  height: 73%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: white;
+  font-size: 23px;
+  color: #17334d;
+}
+.report-donut-card strong {
+  font-size: 15px;
+}
+.report-donut-card small {
+  font-size: 11px;
+  color: #75869a;
+}
+
+/* Report main percentage charts */
+#page .report-main-charts {
+  border-radius: 22px;
+  background: linear-gradient(145deg,#fff,#f0f7ff);
+  box-shadow: 0 5px 0 #c6d9eb,0 9px 18px #10243a18;
+}
+#page .report-main-charts h3 {
+  color: #17334d;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: right;
+}
+#page .report-donuts {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  align-items: start;
+}
+#page .report-donut-card {
+  width: 100%;
+}
+@media(max-width:380px) {
+  #page .report-donut {
+    width: 115px;
+    height: 115px;
+  }
+  #page .report-donut b {
+    font-size: 18px;
+  }
+}
+
+/* Interactive report percentage bars */
+#page .report-bar-card {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin-bottom: 12px;
+  border-radius: 15px;
+  background: linear-gradient(145deg,#fff,#edf5ff);
+  border: 1px solid #d5e5f5;
+  box-shadow: 0 4px 0 #c6d9eb;
+  text-align: right;
+  color: #17334d;
+}
+#page .report-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+#page .report-bar-track {
+  display: block;
+  height: 16px;
+  background: #dce7f2;
+  border-radius: 20px;
+  overflow: hidden;
+}
+#page .report-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 20px;
+  transition: width .3s ease;
+}
+
+/* Reports six summary cards */
+#page .report-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+#page .report-summary-grid .stat {
+  min-width: 0;
+  padding: 15px 12px;
+  border-radius: 18px;
+  background: linear-gradient(145deg,#f8fbff,#eaf3ff);
+  border: 1px solid #d7e7f7;
+  box-shadow: 0 4px 0 #c6d9eb;
+}
+
+#page .report-summary-grid .stat strong {
+  font-size: clamp(15px, 4vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+@media(max-width:520px) {
+  #page .report-summary-grid {
+    gap: 9px;
+  }
+}
